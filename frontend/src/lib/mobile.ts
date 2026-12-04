@@ -3,6 +3,7 @@
 // tetap memakai tata letak desktop.
 import { get, writable } from 'svelte/store';
 import { isWeb } from './ipc';
+import { setTerminalFontScale } from '../modules/terminal/font-scale';
 
 /** Lebar sempit (HP portrait) atau layar pendek berbasis sentuhan (HP landscape). */
 export const MOBILE_QUERY = '(max-width: 768px), (max-height: 500px) and (pointer: coarse)';
@@ -15,6 +16,54 @@ export const mobileView = writable<MobileView>('center');
 
 /** Ctrl "lengket" dari bar tombol: berlaku untuk satu karakter berikutnya dari keyboard. */
 export const ctrlSticky = writable(false);
+
+/** Keyboard virtual sedang terbuka: UI masuk mode fokus (bar atas dan navigasi disembunyikan). */
+export const kbdOpen = writable(false);
+
+const SCALE_KEY = 'shikigami.mobile.termScale';
+export const TERM_SCALE_MIN = 60;
+export const TERM_SCALE_MAX = 180;
+const clampScale = (n: number) => Math.min(TERM_SCALE_MAX, Math.max(TERM_SCALE_MIN, Math.round(n / 5) * 5));
+
+function loadScale(): number {
+  try {
+    const n = Number(localStorage.getItem(SCALE_KEY));
+    return n ? clampScale(n) : 100;
+  } catch {
+    return 100;
+  }
+}
+/** Ukuran font terminal (persen dari ukuran dasar) khusus mode mobile. */
+export const termScale = writable(100);
+
+export function setTermScale(percent: number): void {
+  const v = clampScale(percent);
+  termScale.set(v);
+  setTerminalFontScale(v);
+  try { localStorage.setItem(SCALE_KEY, String(v)); } catch { /* penyimpanan dimatikan */ }
+}
+export function zoomTerm(step: number): void {
+  setTermScale(get(termScale) + step);
+}
+
+/** Cubit dua jari di atas terminal untuk memperbesar/memperkecil font. */
+function initPinch(): void {
+  let startDist = 0;
+  let startScale = 100;
+  const dist = (t: TouchList) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+  const onXterm = (e: TouchEvent) => (e.target as Element | null)?.closest?.('.xterm') != null;
+  document.addEventListener('touchstart', (e) => {
+    if (e.touches.length === 2 && onXterm(e)) { startDist = dist(e.touches); startScale = get(termScale); }
+    else startDist = 0;
+  }, { passive: true });
+  document.addEventListener('touchmove', (e) => {
+    if (!startDist || e.touches.length !== 2) return;
+    e.preventDefault();
+    const next = clampScale(startScale * (dist(e.touches) / startDist));
+    if (next !== get(termScale)) setTermScale(next);
+  }, { passive: false });
+  document.addEventListener('touchend', () => { startDist = 0; }, { passive: true });
+}
 
 export function showView(v: MobileView): void {
   mobileView.set(v);
@@ -54,6 +103,8 @@ export function initMobile(): void {
   const mq = window.matchMedia(MOBILE_QUERY);
   const vv = window.visualViewport;
 
+  let baseW = 0;
+  let baseH = 0;
   const syncViewport = () => {
     // Saat keyboard virtual terbuka, visual viewport mengecil. #app mengikutinya supaya
     // bar tombol terminal tetap di atas keyboard dan input tidak tertutup.
@@ -61,6 +112,15 @@ export function initMobile(): void {
     const t = vv ? vv.offsetTop : 0;
     root.style.setProperty('--vvh', `${Math.round(h)}px`);
     root.style.setProperty('--vvt', `${Math.round(t)}px`);
+    // Keyboard terbuka bila visual viewport jauh lebih pendek dari layar dan ada kolom input yang fokus.
+    const ae = document.activeElement as HTMLElement | null;
+    const typing = !!ae && (ae.tagName === 'TEXTAREA' || ae.tagName === 'INPUT' || ae.isContentEditable);
+    const w = vv ? vv.width : window.innerWidth;
+    // Tinggi terbesar yang pernah terlihat pada lebar ini = layar tanpa keyboard (diatur ulang saat rotasi).
+    if (Math.abs(w - baseW) > 1) { baseW = w; baseH = h; } else baseH = Math.max(baseH, h);
+    const open = typing && h < baseH * 0.75;
+    root.classList.toggle('kbd', open && mq.matches);
+    kbdOpen.set(open && mq.matches);
     if (t !== 0) window.scrollTo(0, 0);
   };
 
@@ -73,5 +133,10 @@ export function initMobile(): void {
   vv?.addEventListener('resize', () => { if (mq.matches) syncViewport(); });
   vv?.addEventListener('scroll', () => { if (mq.matches) syncViewport(); });
   window.addEventListener('orientationchange', () => setTimeout(apply, 150));
+  document.addEventListener('focusin', () => { if (mq.matches) syncViewport(); });
+  document.addEventListener('focusout', () => setTimeout(() => { if (mq.matches) syncViewport(); }, 50));
+  termScale.set(loadScale());
+  setTerminalFontScale(get(termScale));
+  initPinch();
   apply();
 }

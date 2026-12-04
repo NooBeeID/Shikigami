@@ -3,7 +3,7 @@
   import { activeTab, findLeaf, leaves } from '../layout/model';
   import { writeSession } from '../terminal/terminal-client';
   import { pasteToSession } from '../terminal/paste';
-  import { ctrlSticky, mobileView } from '../../lib/mobile';
+  import { ctrlSticky, mobileView, termScale, zoomTerm, TERM_SCALE_MIN, TERM_SCALE_MAX } from '../../lib/mobile';
 
   // Sesi terminal pada pane yang sedang fokus; bar hanya tampil bila ada.
   const sessionId = $derived.by(() => {
@@ -71,6 +71,8 @@
     <button type="button" class="k" aria-label="Sembunyikan keyboard" onclick={hideKeyboard}>
       <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="11" rx="2" /><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M7 13h10M8 20l4-3 4 3" /></svg>
     </button>
+    <button type="button" class="k" aria-label="Perkecil font terminal" disabled={$termScale <= TERM_SCALE_MIN} onclick={() => zoomTerm(-10)}><span>A<small>−</small></span></button>
+    <button type="button" class="k" aria-label="Perbesar font terminal" disabled={$termScale >= TERM_SCALE_MAX} onclick={() => zoomTerm(10)}><span>A<small>+</small></span></button>
     <button type="button" class="k" onclick={() => send(SEQ.esc)}>Esc</button>
     <button type="button" class="k" onclick={() => send(SEQ.tab)}>Tab</button>
     <button type="button" class="k toggle" class:on={$ctrlSticky} aria-pressed={$ctrlSticky} onclick={() => ctrlSticky.update((v) => !v)}>Ctrl</button>
@@ -103,4 +105,6 @@
   .k:active { background: var(--bg-hover); }
   .k.toggle.on { background: var(--accent); border-color: var(--accent); color: #fff; }
   .k.warn { color: var(--danger); }
+  .k:disabled { opacity: 0.35; }
+  .k small { font-size: 11px; margin-left: 1px; }
 </style>
