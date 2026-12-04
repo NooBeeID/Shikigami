@@ -58,6 +58,23 @@ Gunakan HTTPS: browser mewajibkan konteks aman untuk clipboard dan fitur PWA.
 
 > Nama `*.ts.net` yang mendapat sertifikat tercatat di log transparansi sertifikat publik (hanya nama mesin dan tailnet, bukan isi). Bila itu masalah, pakai domain sendiri yang A record-nya menunjuk ke IP Tailscale komputer, dengan sertifikat lewat reverse proxy seperti Caddy.
 
+## Tanpa token (`--web-no-auth`)
+
+Bila Anda sudah mengandalkan Tailscale untuk membatasi siapa yang bisa menjangkau mesin ini, token bisa dimatikan:
+
+```sh
+shikigamid --web 127.0.0.1:8787 --web-no-auth     # atau SHIKIGAMI_WEB_NO_AUTH=1
+tailscale serve --bg 8787
+```
+
+Perangkat mana pun di tailnet Anda langsung masuk tanpa layar login. Yang perlu dipahami:
+
+- Daemon bisa menjalankan shell. Siapa pun yang bisa membuka alamatnya punya akses setara akun Anda di mesin ini.
+- Karena `tailscale serve` meneruskan lewat loopback, daemon tidak bisa membedakan perangkat Anda dari perangkat lain di tailnet. Pastikan tailnet hanya berisi perangkat Anda sendiri, atau batasi lewat ACL Tailscale.
+- Jangan pakai `tailscale funnel` (internet publik) bersama opsi ini.
+- Host dibatasi (anti DNS rebinding). Bawaan: `localhost`, `127.0.0.1`, `::1`, dan `*.ts.net`. Lebih ketat: `--web-allow-host noobee.tailxxxx.ts.net` (env `SHIKIGAMI_WEB_ALLOW_HOST`, pisahkan koma); bila diisi, hanya host itu dan localhost yang diterima.
+- Tidak bisa digabung dengan `--web-allow-nonloopback`.
+
 ## Perbedaan dengan aplikasi desktop
 
 UI-nya sama, dengan penyesuaian ini:

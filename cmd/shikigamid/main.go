@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -34,6 +35,8 @@ func run() int {
 	webAddr := fl.String("web", os.Getenv("SHIKIGAMI_WEB"), "alamat UI web, mis. 127.0.0.1:8787 (kosong = mati; env SHIKIGAMI_WEB)")
 	webDir := fl.String("web-dir", os.Getenv("SHIKIGAMI_WEB_DIR"), "sajikan UI dari folder ini, bukan yang di-embed")
 	webAny := fl.Bool("web-allow-nonloopback", false, "izinkan --web di alamat selain loopback (berisiko)")
+	webNoAuth := fl.Bool("web-no-auth", os.Getenv("SHIKIGAMI_WEB_NO_AUTH") == "1", "UI web tanpa token (hanya loopback di belakang tailscale serve; env SHIKIGAMI_WEB_NO_AUTH=1)")
+	webHosts := fl.String("web-allow-host", os.Getenv("SHIKIGAMI_WEB_ALLOW_HOST"), "batasi --web-no-auth ke host ini saja (selain localhost), pisahkan dengan koma; kosong = *.ts.net")
 	if err := fl.Parse(os.Args[1:]); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return 0
@@ -83,6 +86,7 @@ func run() int {
 		ws, werr := webui.New(webui.Options{
 			Addr: *webAddr, DataDir: dataDir, IPC: srv, Static: static,
 			Logger: logger, AllowNonLoopback: *webAny,
+			NoAuth: *webNoAuth, AllowHosts: strings.Split(*webHosts, ","),
 		})
 		if werr != nil {
 			fmt.Fprintln(os.Stderr, "shikigamid:", werr)
@@ -91,7 +95,7 @@ func run() int {
 		go func() {
 			err := ws.Run(ctx, func(addr string) {
 				logger.Info("UI web aktif", "addr", addr, "token", webui.TokenPath(dataDir),
-					"petunjuk", "ambil token: shikigamictl web token")
+					"petunjuk", "ambil token: shikigamictl web token", "tanpa_token", *webNoAuth)
 			})
 			if err != nil {
 				logger.Error("UI web berhenti dengan galat", "err", err)

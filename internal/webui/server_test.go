@@ -371,3 +371,78 @@ func TestNoUIPage(t *testing.T) {
 		t.Fatalf("tanpa UI harus 503 dengan petunjuk: %d %s", rec.Code, rec.Body.String())
 	}
 }
+
+func newNoAuth(t *testing.T) (*httptest.Server, string) {
+	t.Helper()
+	dir := t.TempDir()
+	is := ipc.NewServer(filepath.Join(dir, "ipc.sock"), slog.New(slog.DiscardHandler))
+	ctx, cancel := context.WithCancel(context.Background())
+	go func() { _ = is.Serve(ctx) }()
+	t.Cleanup(cancel)
+	static := fstest.MapFS{"index.html": {Data: []byte("<!doctype html><title>ui</title>")}}
+	s, err := New(Options{Addr: "127.0.0.1:0", DataDir: dir, IPC: is, Static: static, NoAuth: true,
+		AllowHosts: []string{"shk.example.test"}, Logger: slog.New(slog.DiscardHandler)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ts := httptest.NewServer(s.Handler())
+	t.Cleanup(ts.Close)
+	return ts, dir
+}
+
+func TestNoAuthSkipsTokenAndSession(t *testing.T) {
+	ts, dir := newNoAuth(t)
+	if _, ok, _ := ReadToken(dir); ok {
+		t.Fatal("token tidak boleh dibuat saat NoAuth")
+	}
+	resp, err := http.Get(ts.URL + "/api/session")
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("session = %d, mau 200", resp.StatusCode)
+	}
+	u := "ws" + strings.TrimPrefix(ts.URL, "http") + "/ws"
+	c, _, err := websocket.DefaultDialer.Dial(u, nil)
+	if err != nil {
+		t.Fatalf("ws tanpa login harus bisa: %v", err)
+	}
+	c.Close()
+}
+
+func TestNoAuthHostGuard(t *testing.T) {
+	ts, _ := newNoAuth(t)
+	for host, want := range map[string]int{
+		"evil.example.com":    http.StatusForbidden,
+		"shk.example.test":    http.StatusOK,
+		"noobee.tail1.ts.net": http.StatusForbidden, // daftar eksplisit mengganti *.ts.net
+		"localhost:8787":      http.StatusOK,
+	} {
+		req, _ := http.NewRequest(http.MethodGet, ts.URL+"/api/session", nil)
+		req.Host = host
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		if resp.StatusCode != want {
+			t.Errorf("host %q = %d, mau %d", host, resp.StatusCode, want)
+		}
+	}
+}
+
+func TestNoAuthRejectsNonLoopbackCombo(t *testing.T) {
+	dir := t.TempDir()
+	is := ipc.NewServer(filepath.Join(dir, "ipc.sock"), slog.New(slog.DiscardHandler))
+	if _, err := New(Options{Addr: "0.0.0.0:1", DataDir: dir, IPC: is, NoAuth: true, AllowNonLoopback: true}); err == nil {
+		t.Fatal("harus ditolak")
+	}
+}
+
+func TestNoAuthDefaultAllowsTailnetNames(t *testing.T) {
+	s := &Server{opts: Options{NoAuth: true}}
+	if !s.hostAllowed("noobee.tail1.ts.net") || !s.hostAllowed("localhost:1") || s.hostAllowed("evil.com") {
+		t.Fatal("default: ts.net dan localhost boleh, lainnya tidak")
+	}
+}
