@@ -10,6 +10,7 @@ import (
 func TestTrustClaudeFolder(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home) // Windows
 	cfg := filepath.Join(home, ".claude.json")
 	os.WriteFile(cfg, []byte(`{"theme":"dark","projects":{"/a":{"allowedTools":[]}}}`), 0o600)
 	cwd := t.TempDir()

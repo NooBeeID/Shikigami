@@ -3,23 +3,18 @@
 package loginenv
 
 import (
-	"context"
-	"errors"
 	"log/slog"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"sort"
 	"strings"
 	"sync"
 	"time"
 )
 
 const (
-	markerStart  = "__SHIKIGAMI_PATH__"
-	markerEnd    = "__END__"
-	timeout      = 3 * time.Second
-	defaultShell = "/bin/zsh"
+	markerStart = "__SHIKIGAMI_PATH__"
+	markerEnd   = "__END__"
+	timeout     = 3 * time.Second
 )
 
 var (
@@ -39,64 +34,14 @@ func Merge(parts ...string) string {
 		out = append(out, e)
 	}
 	for _, p := range parts {
-		for _, e := range strings.Split(p, ":") {
+		for _, e := range filepath.SplitList(p) {
 			add(e)
 		}
 	}
-	home, err := os.UserHomeDir()
-	if err != nil {
-		home = ""
-	}
-	add("/opt/homebrew/bin")
-	add("/usr/local/bin")
-	if home != "" {
-		m, _ := filepath.Glob(home + "/.nvm/versions/node/*/bin")
-		sort.Sort(sort.Reverse(sort.StringSlice(m)))
-		for _, e := range m {
-			add(e)
-		}
-		add(home + "/.local/bin")
-	}
-	for _, e := range []string{"/usr/bin", "/bin", "/usr/sbin", "/sbin"} {
+	for _, e := range extraDirs() {
 		add(e)
 	}
-	return strings.Join(out, ":")
-}
-
-// fromLoginShell menjalankan login shell interaktif untuk membaca $PATH.
-func fromLoginShell() (string, error) {
-	shell := os.Getenv("SHELL")
-	if shell == "" {
-		shell = defaultShell
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), timeout)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, shell, "-l", "-i", "-c", `printf "__SHIKIGAMI_PATH__%s__END__" "$PATH"`)
-	cmd.Stdin = nil
-	cmd.Stderr = nil
-	cmd.WaitDelay = 500 * time.Millisecond
-	out, err := cmd.Output()
-	if err != nil {
-		if ctx.Err() != nil {
-			return "", errors.New("timeout menjalankan login shell")
-		}
-		return "", errors.New("gagal menjalankan login shell: " + err.Error())
-	}
-	s := string(out)
-	i := strings.Index(s, markerStart)
-	if i < 0 {
-		return "", errors.New("keluaran tanpa penanda")
-	}
-	s = s[i+len(markerStart):]
-	j := strings.Index(s, markerEnd)
-	if j < 0 {
-		return "", errors.New("keluaran tanpa penanda")
-	}
-	p := strings.TrimSpace(s[:j])
-	if p == "" {
-		return "", errors.New("PATH kosong")
-	}
-	return p, nil
+	return strings.Join(out, string(filepath.ListSeparator))
 }
 
 // Resolve menjalankan resolusi PATH (idempoten) dan mengembalikan hasil final. logger boleh nil.
@@ -106,14 +51,14 @@ func Resolve(logger *slog.Logger) string {
 		if err == nil {
 			resolved = Merge(p)
 			if logger != nil {
-				logger.Info("loginenv: PATH login-shell dipakai", "entries", len(strings.Split(resolved, ":")))
+				logger.Info("loginenv: PATH login-shell dipakai", "entries", len(filepath.SplitList(resolved)))
 			}
 			return
 		}
 		resolved = Merge(os.Getenv("PATH"))
 		if logger != nil {
 			logger.Warn("loginenv: PATH login-shell gagal, memakai fallback",
-				"reason", err.Error(), "entries", len(strings.Split(resolved, ":")))
+				"reason", err.Error(), "entries", len(filepath.SplitList(resolved)))
 		}
 	})
 	return resolved

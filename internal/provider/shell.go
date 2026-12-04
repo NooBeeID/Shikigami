@@ -2,7 +2,8 @@ package provider
 
 import (
 	"io"
-	"os"
+
+	"github.com/NooBeeID/shikigami/internal/platform"
 )
 
 // shellCapabilities: idle dideteksi lewat output-diam, jadi semua kapabilitas false.
@@ -15,10 +16,7 @@ func init() { Register(shellProvider{}) }
 
 // shellPath mengembalikan $SHELL, fallback /bin/zsh.
 func shellPath() string {
-	if s := os.Getenv("SHELL"); s != "" {
-		return s
-	}
-	return "/bin/zsh"
+	return platform.DefaultShell()
 }
 
 // ID mengembalikan IDShell.
@@ -32,7 +30,7 @@ func (shellProvider) Capabilities() Capabilities { return shellCapabilities }
 
 // Command menjalankan login shell; MCP diabaikan.
 func (shellProvider) Command(ctx *LaunchContext) (string, []string, []string) {
-	args := append([]string{"-l"}, ctx.Args...)
+	args := append(platform.ShellArgs(), ctx.Args...)
 	return shellPath(), args, nil
 }
 

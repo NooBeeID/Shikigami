@@ -6,9 +6,9 @@ import (
 	"os"
 	"sort"
 	"sync"
-	"syscall"
 	"time"
 
+	"github.com/NooBeeID/shikigami/internal/platform"
 	"github.com/NooBeeID/shikigami/internal/session/pty"
 )
 
@@ -341,8 +341,7 @@ func (m *Manager) Kill(id string) error {
 			timer.Stop()
 		case <-timer.C:
 			if pp, ok := e.p.(pidder); ok && pp.Pid() > 0 {
-				_ = syscall.Kill(-pp.Pid(), syscall.SIGKILL)
-				_ = syscall.Kill(pp.Pid(), syscall.SIGKILL)
+				platform.KillTree(pp.Pid())
 			} else {
 				_ = e.p.Close()
 			}

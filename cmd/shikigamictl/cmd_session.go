@@ -10,15 +10,11 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
-	"os/signal"
-	"strconv"
-	"strings"
 	"sync"
-	"syscall"
 	"text/tabwriter"
 
 	"github.com/NooBeeID/shikigami/internal/ipc"
+	"golang.org/x/term"
 )
 
 const sessionUsage = "penggunaan: shikigamictl session new|list|attach|kill ..."
@@ -144,55 +140,33 @@ type sessionOutEvent struct {
 	offset uint64
 }
 
-// sessionTermSize membaca ukuran terminal lewat stty.
+// sessionTermSize membaca ukuran terminal stdout.
 func sessionTermSize() (cols, rows int, ok bool) {
-	cmd := exec.Command("stty", "size")
-	cmd.Stdin = os.Stdin
-	b, err := cmd.Output()
-	if err != nil {
-		return 0, 0, false
+	for _, fd := range []int{int(os.Stdout.Fd()), int(os.Stdin.Fd())} {
+		c, r, err := term.GetSize(fd)
+		if err == nil && c > 0 && r > 0 && c <= 65535 && r <= 65535 {
+			return c, r, true
+		}
 	}
-	parts := strings.Fields(string(b))
-	if len(parts) != 2 {
-		return 0, 0, false
-	}
-	r, err1 := strconv.Atoi(parts[0])
-	cl, err2 := strconv.Atoi(parts[1])
-	if err1 != nil || err2 != nil || r <= 0 || cl <= 0 || r > 65535 || cl > 65535 {
-		return 0, 0, false
-	}
-	return cl, r, true
+	return 0, 0, false
 }
 
-func sessionStdinIsTTY() bool {
-	st, err := os.Stdin.Stat()
-	if err != nil {
-		return false
-	}
-	return st.Mode()&os.ModeCharDevice != 0
-}
+func sessionStdinIsTTY() bool { return term.IsTerminal(int(os.Stdin.Fd())) }
 
-// sessionRawMode mengaktifkan raw mode lewat stty; mengembalikan fungsi pemulih.
+// sessionRawMode mengaktifkan raw mode; mengembalikan fungsi pemulih.
 func sessionRawMode() (restore func(), ok bool) {
 	if !sessionStdinIsTTY() {
 		return nil, false
 	}
-	g := exec.Command("stty", "-g")
-	g.Stdin = os.Stdin
-	out, err := g.Output()
+	fd := int(os.Stdin.Fd())
+	old, err := term.MakeRaw(fd)
 	if err != nil {
 		return nil, false
 	}
-	saved := strings.TrimSpace(string(out))
-	raw := exec.Command("stty", "raw", "-echo")
-	raw.Stdin = os.Stdin
-	if err := raw.Run(); err != nil {
-		return nil, false
-	}
+	undoVT := enableOutputVT()
 	return func() {
-		r := exec.Command("stty", saved)
-		r.Stdin = os.Stdin
-		_ = r.Run()
+		undoVT()
+		_ = term.Restore(fd, old)
 	}, true
 }
 
@@ -306,7 +280,7 @@ func sessionAttach(ctx context.Context, c *ipc.Client, args []string) error {
 	fmt.Fprintf(os.Stderr, "terhubung ke sesi %s; tekan Ctrl+] untuk lepas\n", id)
 	restore, rawOK := sessionRawMode()
 	if !rawOK {
-		fmt.Fprintln(os.Stderr, "peringatan: stdin bukan terminal atau stty gagal; memakai mode baris (lepas dengan Ctrl+C)")
+		fmt.Fprintln(os.Stderr, "peringatan: stdin bukan terminal atau raw mode gagal; memakai mode baris (lepas dengan Ctrl+C)")
 	}
 	restored := false
 	doRestore := func() {
@@ -327,8 +301,8 @@ func sessionAttach(ctx context.Context, c *ipc.Client, args []string) error {
 		sendResize()
 	}
 	sigCh := make(chan os.Signal, 1)
-	signal.Notify(sigCh, syscall.SIGWINCH)
-	defer signal.Stop(sigCh)
+	stopResize := watchResize(sigCh)
+	defer stopResize()
 	go func() {
 		for {
 			select {

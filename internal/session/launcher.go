@@ -1,6 +1,10 @@
 package session
 
-import "os"
+import (
+	"os"
+
+	"github.com/NooBeeID/shikigami/internal/platform"
+)
 
 // Launcher menentukan perintah yang dijalankan untuk sebuah sesi.
 type Launcher interface {
@@ -15,14 +19,11 @@ type defaultLauncher struct{}
 func DefaultLauncher() Launcher { return defaultLauncher{} }
 
 func (defaultLauncher) Command(s SessionSpec) (string, []string, []string) {
-	cmd := os.Getenv("SHELL")
-	if cmd == "" {
-		cmd = "/bin/zsh"
-	}
+	cmd := platform.DefaultShell()
 	base := os.Environ()
 	env := make([]string, 0, len(base)+2+len(s.Env))
 	env = append(env, base...)
 	env = append(env, "TERM=xterm-256color", "COLORTERM=truecolor")
 	env = append(env, s.Env...)
-	return cmd, []string{"-l"}, env
+	return cmd, platform.ShellArgs(), env
 }
