@@ -122,6 +122,11 @@
       try {
         const res = await attachSession(id);
         if (disposed) return;
+        // Putar ulang scrollback pada ukuran PTY asal (ConPTY memakai posisi kursor
+        // absolut), lalu fit ke ukuran panel; resize menyusun ulang tampilan.
+        if (res.cols && res.rows && opened) {
+          try { term.resize(res.cols, res.rows); } catch { /* abaikan */ }
+        }
         emit(res.scrollback);
         attachOffset = res.offset;
         for (const ev of pending) {
@@ -129,6 +134,7 @@
         }
         pending.length = 0;
         if (res.session.status === 'exited') markEnded();
+        safeFit();
         sendResize();
       } catch (e) {
         if (disposed) return;

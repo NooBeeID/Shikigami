@@ -275,7 +275,10 @@ func (m *Manager) Attach(id string) (AttachResult, error) {
 		return AttachResult{}, err
 	}
 	data, off := e.sb.Snapshot()
-	return AttachResult{Session: snapshotSession(e), Scrollback: data, Offset: off}, nil
+	e.mu.Lock()
+	size := e.size
+	e.mu.Unlock()
+	return AttachResult{Session: snapshotSession(e), Scrollback: data, Offset: off, Cols: size.Cols, Rows: size.Rows}, nil
 }
 
 // Write menulis data ke input sesi.
