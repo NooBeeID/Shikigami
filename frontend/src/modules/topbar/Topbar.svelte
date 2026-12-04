@@ -5,6 +5,7 @@
   import SessionCounter from './SessionCounter.svelte';
   import SettingsButton from './SettingsButton.svelte';
   import WindowControls from './WindowControls.svelte';
+  import HostSwitcher from '../remote/HostSwitcher.svelte';
   import { isWindows } from '../../lib/platform';
 
   // Store dibuat sekali di level skrip.
@@ -37,6 +38,7 @@
       {@const C = it.component}
       <div class="slot"><C /></div>
     {/each}
+    <HostSwitcher />
     <SessionCounter />
     {#each rightAfter as it (it.id)}
       {@const C = it.component}

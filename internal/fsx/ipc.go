@@ -14,6 +14,10 @@ type listParams struct {
 	Root   string `json:"root"`
 	RelDir string `json:"relDir"`
 }
+type browseParams struct {
+	Path       string `json:"path"`
+	ShowHidden bool   `json:"showHidden"`
+}
 type readParams struct {
 	Root   string `json:"root"`
 	Path   string `json:"path"`
@@ -97,6 +101,19 @@ func Register(srv *ipc.Server) (closeFn func()) {
 			entries = []Entry{}
 		}
 		return map[string]any{"entries": entries}, nil
+	})
+	srv.Register("fs.browse", func(ctx context.Context, params json.RawMessage) (any, error) {
+		var p browseParams
+		if len(params) > 0 && string(params) != "null" {
+			if err := decode(params, &p); err != nil {
+				return nil, err
+			}
+		}
+		res, err := Browse(p.Path, p.ShowHidden)
+		if err != nil {
+			return nil, toIPCError(err)
+		}
+		return res, nil
 	})
 	srv.Register("fs.read", func(ctx context.Context, params json.RawMessage) (any, error) {
 		var p readParams

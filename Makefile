@@ -2,7 +2,7 @@ SHELL := /bin/bash
 VERSION ?= dev
 LDFLAGS := -X main.version=$(VERSION)
 
-.PHONY: build build-ui build-daemon build-app run-daemon clean check app install uninstall link-cli
+.PHONY: build build-ui build-daemon build-app build-remote run-daemon clean check app install uninstall link-cli
 
 build:
 	$(MAKE) build-ui
@@ -23,6 +23,10 @@ build-app:
 	find app/dist -mindepth 1 ! -name .gitkeep -delete
 	cp -R frontend/dist/. app/dist/
 	CGO_LDFLAGS="-framework UniformTypeIdentifiers" go build -tags desktop,production -o build/bin/shikigami ./app
+
+# Biner daemon untuk server remote (linux/mac/windows) di build/remote/<os>-<arch>/.
+build-remote:
+	VERSION=$(VERSION) ./scripts/build-remote.sh
 
 run-daemon: build-daemon
 	./build/bin/shikigamid

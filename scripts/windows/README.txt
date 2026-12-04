@@ -12,6 +12,9 @@ shikigamictl ditambahkan ke PATH pengguna (buka terminal baru).
 Portabel: jalankan shikigami.exe langsung dari folder ini. Ketiga exe harus
 satu folder; aplikasi menyalakan daemon shikigamid.exe otomatis.
 
+Remote (SSH): jalankan Claude/agen di server lain, Shikigami hanya sebagai tampilan.
+Buka Settings > Remote (SSH). Folder remote\ berisi biner server (linux/mac) untuk dipasang.
+
 Hapus: Settings > Apps > Shikigami, atau uninstall.cmd di folder instalasi.
 Data pengguna di %LOCALAPPDATA%\shikigami tidak ikut dihapus.
 

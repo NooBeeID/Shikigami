@@ -23,6 +23,10 @@ foreach ($f in "shikigami.exe", "shikigamid.exe", "shikigamictl.exe") {
     Copy-Item "build\bin\$f" $stage
 }
 Copy-Item scripts\windows\* $stage
+
+# Biner server untuk fitur Remote (SSH): linux/mac. (windows-amd64 sudah ada di folder utama.)
+& "$PSScriptRoot\build-remote.ps1" -Version $Version -Targets @("linux/amd64", "linux/arm64", "darwin/arm64", "darwin/amd64")
+Copy-Item build\remote "$stage\remote" -Recurse
 if (Test-Path LICENSE) { Copy-Item LICENSE $stage }
 
 Compress-Archive -Path "$stage\*" -DestinationPath $zip -Force
