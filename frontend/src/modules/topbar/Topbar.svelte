@@ -4,6 +4,8 @@
   import CenterSummary from './CenterSummary.svelte';
   import SessionCounter from './SessionCounter.svelte';
   import SettingsButton from './SettingsButton.svelte';
+  import WindowControls from './WindowControls.svelte';
+  import { isWindows } from '../../lib/platform';
 
   // Store dibuat sekali di level skrip.
   const leftItems = topbarItems('left');
@@ -16,6 +18,7 @@
 
 <header class="topbar">
   <div class="zone left">
+    {#if isWindows}<span class="brand">Shikigami</span>{/if}
     <WorkspaceTabs />
     {#each $leftItems as it (it.id)}
       {@const C = it.component}
@@ -41,6 +44,7 @@
     {/each}
     <SettingsButton />
   </div>
+  {#if isWindows}<WindowControls />{/if}
 </header>
 
 <style>
@@ -54,6 +58,15 @@
     background: var(--bg-elev, #222);
     border-bottom: 1px solid var(--border, #444);
     color: var(--fg, inherit);
+  }
+  :global(html.os-win) .topbar { padding-right: 0; }
+  .brand {
+    padding: 0 12px 0 14px;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    color: var(--fg-muted, #9a9aa3);
+    user-select: none;
   }
   .zone { display: flex; align-items: center; min-width: 0; }
   .left { flex: 0 1 auto; max-width: 50%; }
