@@ -1,6 +1,7 @@
 import './zoom.css';
 import { readable, type Readable } from 'svelte/store';
 import { onMenuEvent, getAppConfig, setAppConfig } from '../appmenu';
+import { isMac } from '../../lib/platform';
 
 const MIN = 50;
 const MAX = 300;
@@ -31,7 +32,13 @@ function clamp(n: number): number {
 function applyZoom(next: number): void {
   percent = clamp(next);
   setStore?.(percent);
-  // Zoom native webview (WKWebView.pageZoom); bukan CSS zoom, agar koordinat konsisten.
+  if (!isMac) {
+    // WebView2 (Chromium modern) memakai CSS zoom terstandar: getBoundingClientRect,
+    // clientX, dan elementFromPoint tetap satu ruang koordinat, jadi aman dipakai.
+    document.documentElement.style.zoom = String(percent / 100);
+    return;
+  }
+  // macOS: zoom native webview (WKWebView.pageZoom); bukan CSS zoom, agar koordinat konsisten.
   try {
     (window as any).go?.main?.Bridge?.SetPageZoom?.(percent);
   } catch {

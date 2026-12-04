@@ -26,7 +26,7 @@ func TestWriteHooksFileIncludesRunEvents(t *testing.T) {
 			t.Fatalf("event %s tidak terpasang", ev)
 		}
 	}
-	if m, _ := doc.Hooks["PreToolUse"][0]["matcher"].(string); m != "Workflow|Agent" {
+	if m, _ := doc.Hooks["PreToolUse"][0]["matcher"].(string); m != "Workflow|Agent|Edit|Write|MultiEdit|NotebookEdit" {
 		t.Fatalf("matcher PreToolUse = %q", m)
 	}
 	for _, ev := range []string{"UserPromptSubmit", "Notification", "Stop", "SessionStart", "PostToolUse", "SubagentStart", "SubagentStop"} {
