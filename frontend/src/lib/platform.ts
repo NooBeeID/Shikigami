@@ -8,6 +8,9 @@ export const isMac: boolean =
   typeof navigator !== 'undefined' &&
   /Mac|iPhone|iPad/i.test(navigator.platform || navigator.userAgent);
 
+export const isWindows: boolean =
+  typeof navigator !== 'undefined' && /Win/i.test(navigator.platform || navigator.userAgent);
+
 export type ModExtra = 'shift' | 'alt';
 
 /** Cocokkan pintasan aplikasi: ⌘+key (mac) atau Ctrl+Shift+key (lainnya). */
