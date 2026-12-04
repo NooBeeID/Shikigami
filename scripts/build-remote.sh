@@ -8,6 +8,7 @@ VERSION="${VERSION:-dev}"
 TARGETS="${TARGETS:-linux/amd64 linux/arm64 darwin/arm64 darwin/amd64 windows/amd64}"
 OUT="build/remote"
 rm -rf "$OUT"
+./scripts/embed-ui.sh
 
 for t in $TARGETS; do
   os="${t%/*}"; arch="${t#*/}"

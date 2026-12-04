@@ -1,15 +1,13 @@
 <script lang="ts">
   import { parseMarkdown, type Block, type Inline } from './markdown';
+  import { openURL } from '../../../lib/native';
 
   let { source }: { source: string } = $props();
   const blocks = $derived(parseMarkdown(source));
 
   function openExternal(e: MouseEvent, href: string) {
-    const open = (window as any).runtime?.BrowserOpenURL;
-    if (typeof open === 'function') {
-      e.preventDefault();
-      open(href);
-    }
+    e.preventDefault();
+    openURL(href);
   }
 </script>
 

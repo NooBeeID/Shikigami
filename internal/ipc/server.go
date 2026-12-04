@@ -40,6 +40,7 @@ type conn struct {
 	subMu     sync.Mutex
 	subs      map[string]struct{}
 	closeOnce sync.Once
+	done      chan struct{}
 }
 
 func NewServer(socketPath string, logger *slog.Logger) *Server {
@@ -129,20 +130,7 @@ func (s *Server) Serve(ctx context.Context) error {
 			serveErr = fmt.Errorf("ipc: accept gagal: %w", aerr)
 			break
 		}
-		cctx, cancel := context.WithCancel(ctx)
-		c := &conn{
-			srv:    s,
-			nc:     nc,
-			ctx:    cctx,
-			cancel: cancel,
-			events: make(chan []byte, 256),
-			subs:   map[string]struct{}{},
-		}
-		s.mu.Lock()
-		s.conns[c] = struct{}{}
-		s.mu.Unlock()
-		s.wg.Add(1)
-		go c.serve()
+		s.attach(ctx, nc, nil)
 	}
 
 	ln.Close()
@@ -157,6 +145,38 @@ func (s *Server) Serve(ctx context.Context) error {
 	return serveErr
 }
 
+// Attach melayani satu koneksi dari transport selain unix socket (misalnya WebSocket).
+// Protokolnya sama: satu pesan JSON-RPC per Read/baris. Bila subscribe tidak kosong,
+// koneksi langsung berlangganan semua prefix itu (mirip Bridge desktop yang meneruskan
+// semua event). Mengembalikan fungsi untuk menutup koneksi dan channel yang tertutup
+// ketika koneksi selesai.
+func (s *Server) Attach(ctx context.Context, nc net.Conn, subscribe []string) (closeFn func(), done <-chan struct{}) {
+	c := s.attach(ctx, nc, subscribe)
+	return c.close, c.done
+}
+
+func (s *Server) attach(ctx context.Context, nc net.Conn, subscribe []string) *conn {
+	cctx, cancel := context.WithCancel(ctx)
+	c := &conn{
+		srv:    s,
+		nc:     nc,
+		ctx:    cctx,
+		cancel: cancel,
+		events: make(chan []byte, 256),
+		subs:   map[string]struct{}{},
+		done:   make(chan struct{}),
+	}
+	for _, p := range subscribe {
+		c.subs[p] = struct{}{}
+	}
+	s.mu.Lock()
+	s.conns[c] = struct{}{}
+	s.mu.Unlock()
+	s.wg.Add(1)
+	go c.serve()
+	return c
+}
+
 func (c *conn) serve() {
 	s := c.srv
 	defer func() {
@@ -164,6 +184,7 @@ func (c *conn) serve() {
 		s.mu.Lock()
 		delete(s.conns, c)
 		s.mu.Unlock()
+		close(c.done)
 		s.wg.Done()
 	}()
 	go func() {

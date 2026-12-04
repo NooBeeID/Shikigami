@@ -2,6 +2,7 @@ import './zoom.css';
 import { readable, type Readable } from 'svelte/store';
 import { onMenuEvent, getAppConfig, setAppConfig } from '../appmenu';
 import { isMac } from '../../lib/platform';
+import { isWeb } from '../../lib/ipc';
 
 const MIN = 50;
 const MAX = 300;
@@ -65,7 +66,8 @@ function step(action: 'in' | 'out' | 'reset'): void {
 onMenuEvent('menu:zoom', (p) => step(p.action));
 
 // Windows/Linux: akselerator menu Wails untuk "=" tidak andal, jadi tangani di JS.
-if (!isMac && typeof window !== 'undefined') {
+// Di browser: zoom dikelola browser (Ctrl +/-), jadi pintasan ini tidak dipasang.
+if (!isMac && !isWeb && typeof window !== 'undefined') {
   window.addEventListener(
     'keydown',
     (e) => {
@@ -81,7 +83,7 @@ if (!isMac && typeof window !== 'undefined') {
   );
 }
 
-void getAppConfig()
+void (isWeb ? Promise.resolve({ zoom: DEFAULT }) : getAppConfig())
   .then((cfg) => {
     if (persistTimer === undefined && percent === DEFAULT) applyZoom(cfg.zoom);
   })

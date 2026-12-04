@@ -3,6 +3,9 @@ package main
 import (
 	"context"
 	"errors"
+	"flag"
+	"fmt"
+	"io/fs"
 	"log/slog"
 	"os"
 	"os/signal"
@@ -11,6 +14,7 @@ import (
 
 	"github.com/NooBeeID/shikigami/internal/ipc"
 	"github.com/NooBeeID/shikigami/internal/paths"
+	"github.com/NooBeeID/shikigami/internal/webui"
 )
 
 // version di-override lewat -ldflags "-X main.version=<v>".
@@ -25,6 +29,17 @@ func main() {
 
 func run() int {
 	logger := slog.New(slog.NewTextHandler(os.Stderr, nil))
+
+	fl := flag.NewFlagSet("shikigamid", flag.ContinueOnError)
+	webAddr := fl.String("web", os.Getenv("SHIKIGAMI_WEB"), "alamat UI web, mis. 127.0.0.1:8787 (kosong = mati; env SHIKIGAMI_WEB)")
+	webDir := fl.String("web-dir", os.Getenv("SHIKIGAMI_WEB_DIR"), "sajikan UI dari folder ini, bukan yang di-embed")
+	webAny := fl.Bool("web-allow-nonloopback", false, "izinkan --web di alamat selain loopback (berisiko)")
+	if err := fl.Parse(os.Args[1:]); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return 0
+		}
+		return 2
+	}
 
 	dataDir, err := paths.DataDir()
 	if err != nil {
@@ -59,6 +74,30 @@ func run() int {
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+
+	if *webAddr != "" {
+		var static fs.FS
+		if *webDir != "" {
+			static = os.DirFS(*webDir)
+		}
+		ws, werr := webui.New(webui.Options{
+			Addr: *webAddr, DataDir: dataDir, IPC: srv, Static: static,
+			Logger: logger, AllowNonLoopback: *webAny,
+		})
+		if werr != nil {
+			fmt.Fprintln(os.Stderr, "shikigamid:", werr)
+			return 1
+		}
+		go func() {
+			err := ws.Run(ctx, func(addr string) {
+				logger.Info("UI web aktif", "addr", addr, "token", webui.TokenPath(dataDir),
+					"petunjuk", "ambil token: shikigamictl web token")
+			})
+			if err != nil {
+				logger.Error("UI web berhenti dengan galat", "err", err)
+			}
+		}()
+	}
 
 	logger.Info("shikigamid mulai", "version", version, "pid", os.Getpid(), "socket", socketPath, "modules", moduleNames())
 

@@ -8,6 +8,7 @@ $ErrorActionPreference = "Stop"
 Set-Location (Split-Path -Parent $PSScriptRoot)
 $out = "build\remote"
 Remove-Item $out -Recurse -Force -ErrorAction SilentlyContinue
+& "$PSScriptRoot\embed-ui.ps1"
 $oldOS, $oldArch, $oldCgo = $env:GOOS, $env:GOARCH, $env:CGO_ENABLED
 try {
     foreach ($t in $Targets) {

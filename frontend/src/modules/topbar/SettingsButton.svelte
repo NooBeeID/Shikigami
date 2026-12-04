@@ -5,6 +5,7 @@
   import { errText } from './util';
   import { openSettings } from '../settings';
   import { zoomPercent } from '../zoom';
+  import { isWeb } from '../../lib/ipc';
 
   let open = $state(false);
   let error = $state('');
@@ -13,11 +14,12 @@
 
   type Item = { label: string; hint?: string; run: () => void };
   const groups = $derived<Item[][]>([
-    [
+    // Di browser zoom dikelola browser (Ctrl +/-), jadi grup ini disembunyikan.
+    ...(isWeb ? [] : [[
       { label: 'Perbesar', hint: kbd('⌘=', 'Ctrl+='), run: () => zoom('in') },
       { label: 'Perkecil', hint: kbd('⌘-', 'Ctrl+-'), run: () => zoom('out') },
       { label: `Reset zoom (${$zoomPercent}%)`, hint: kbd('⌘0', 'Ctrl+0'), run: () => zoom('reset') },
-    ],
+    ]]),
     [
       { label: `${$leftSidebar.visible ? 'Sembunyikan' : 'Tampilkan'} sidebar kiri`, hint: kbd('⌘B', 'Ctrl+Shift+B'), run: toggleLeft },
       { label: `${$rightSidebar.visible ? 'Sembunyikan' : 'Tampilkan'} sidebar kanan`, hint: kbd('⌥⌘B', 'Ctrl+Shift+Alt+B'), run: toggleRight },

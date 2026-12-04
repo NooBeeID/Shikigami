@@ -3,6 +3,7 @@ import { layout } from '../../lib/stores/layout';
 import { activeTab, allTabs } from '../layout/model';
 import { showToast } from '../openfolder/toast-store';
 import { pasteToSession } from '../terminal';
+import { openURL } from '../../lib/native';
 
 export async function copyLink(url: string): Promise<void> {
   let ok = false;
@@ -44,7 +45,5 @@ export function openInBrowser(url: string): void {
     showToast('Link tidak valid', 'error');
     return;
   }
-  const open = (window as any).runtime?.BrowserOpenURL;
-  if (typeof open === 'function') open(url);
-  else window.open(url, '_blank', 'noopener,noreferrer');
+  openURL(url);
 }

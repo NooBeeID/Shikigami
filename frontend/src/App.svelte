@@ -17,6 +17,9 @@
   import RemoteFolderPicker from './modules/remote/RemoteFolderPicker.svelte';
   import ConnectionBanner from './modules/remote/ConnectionBanner.svelte';
   import { hostState, connectHost, setReopenProvider, takeReopenWorkspace } from './modules/remote/host';
+  import { isWeb } from './lib/ipc';
+  import { webState, setWebReopenProvider } from './lib/web';
+  import { WebLogin, WebBanner } from './modules/web';
 
   let dispose: (() => void) | null = null;
 
@@ -31,6 +34,7 @@
     }
   }
   setReopenProvider(() => get(activeWorkspaceId));
+  setWebReopenProvider(() => get(activeWorkspaceId));
 
   onMount(() => {
     void start();
@@ -38,7 +42,9 @@
   onDestroy(() => dispose?.());
 </script>
 
-{#if $connection.state === 'error'}
+{#if isWeb && $webState === 'login'}
+  <WebLogin />
+{:else if $connection.state === 'error'}
   <div class="center">
     <h2>Tidak bisa terhubung ke daemon</h2>
     <p class="msg">{$connection.message}</p>
@@ -63,6 +69,7 @@
   <ZoomHud />
   <RemoteFolderPicker />
   <ConnectionBanner />
+  {#if isWeb}<WebBanner />{/if}
 {/if}
 
 <style>
