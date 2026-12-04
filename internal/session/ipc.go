@@ -167,6 +167,8 @@ func RegisterIPC(srv *ipc.Server, m *Manager) {
 			"session":    r.Session,
 			"scrollback": base64.StdEncoding.EncodeToString(r.Scrollback),
 			"offset":     r.Offset,
+			"cols":       r.Cols,
+			"rows":       r.Rows,
 		}, nil
 	})
 }

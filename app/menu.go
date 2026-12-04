@@ -10,6 +10,12 @@ import (
 // buildMenu membuat menu native macOS. Callback hanya meng-emit event Wails;
 // frontend yang memutuskan aksi.
 func buildMenu(b *Bridge) *menu.Menu {
+	// Wails v2 tidak bisa menggelapkan menu bar Windows (selalu putih di UI gelap).
+	// Di Windows menu native dihilangkan; aksinya ada di palette, menu roda gigi,
+	// dan pintasan frontend (Ctrl+Shift+O, dst.).
+	if runtime.GOOS == "windows" {
+		return nil
+	}
 	emitPlain := func(name string) menu.Callback {
 		return func(_ *menu.CallbackData) { b.emit(name) }
 	}

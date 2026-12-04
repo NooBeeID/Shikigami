@@ -44,6 +44,9 @@ type AttachResult struct {
 	Session    Session
 	Scrollback []byte
 	Offset     uint64
+	// Cols/Rows adalah ukuran PTY saat ini; klien memutar ulang scrollback pada
+	// ukuran ini agar urutan kursor (ConPTY) tidak rusak, lalu fit ulang.
+	Cols, Rows uint16
 }
 
 var (
