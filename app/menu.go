@@ -44,9 +44,16 @@ func buildMenu(b *Bridge) *menu.Menu {
 	m.Append(menu.EditMenu())
 
 	view := menu.NewMenu()
-	view.Append(menu.Text("Zoom In", keys.CmdOrCtrl("="), emitZoom("in")))
-	view.Append(menu.Text("Zoom Out", keys.CmdOrCtrl("-"), emitZoom("out")))
-	view.Append(menu.Text("Actual Size", keys.CmdOrCtrl("0"), emitZoom("reset")))
+	// Di Windows pintasan zoom (Ctrl+=, Ctrl+-, Ctrl+0) ditangani frontend, bukan akselerator menu.
+	zoomAcc := func(k string) *keys.Accelerator {
+		if mac {
+			return keys.CmdOrCtrl(k)
+		}
+		return nil
+	}
+	view.Append(menu.Text("Zoom In", zoomAcc("="), emitZoom("in")))
+	view.Append(menu.Text("Zoom Out", zoomAcc("-"), emitZoom("out")))
+	view.Append(menu.Text("Actual Size", zoomAcc("0"), emitZoom("reset")))
 	view.Append(menu.Separator())
 	leftAcc := keys.CmdOrCtrl("b")
 	rightAcc := keys.Combo("b", keys.CmdOrCtrlKey, keys.OptionOrAltKey)

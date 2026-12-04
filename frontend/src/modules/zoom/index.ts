@@ -64,6 +64,23 @@ function step(action: 'in' | 'out' | 'reset'): void {
 
 onMenuEvent('menu:zoom', (p) => step(p.action));
 
+// Windows/Linux: akselerator menu Wails untuk "=" tidak andal, jadi tangani di JS.
+if (!isMac && typeof window !== 'undefined') {
+  window.addEventListener(
+    'keydown',
+    (e) => {
+      if (!e.ctrlKey || e.altKey || e.metaKey) return;
+      const action =
+        e.key === '=' || e.key === '+' ? 'in' : e.key === '-' || e.key === '_' ? 'out' : e.key === '0' ? 'reset' : null;
+      if (!action) return;
+      e.preventDefault();
+      e.stopPropagation();
+      step(action);
+    },
+    true,
+  );
+}
+
 void getAppConfig()
   .then((cfg) => {
     if (persistTimer === undefined && percent === DEFAULT) applyZoom(cfg.zoom);
