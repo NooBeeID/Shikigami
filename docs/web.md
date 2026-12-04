@@ -58,6 +58,17 @@ Gunakan HTTPS: browser mewajibkan konteks aman untuk clipboard dan fitur PWA.
 
 > Nama `*.ts.net` yang mendapat sertifikat tercatat di log transparansi sertifikat publik (hanya nama mesin dan tailnet, bukan isi). Bila itu masalah, pakai domain sendiri yang A record-nya menunjuk ke IP Tailscale komputer, dengan sertifikat lewat reverse proxy seperti Caddy.
 
+## Menyalakan dari aplikasi desktop
+
+Tanpa flag apa pun, server web bisa diatur dari **Pengaturan, Server web** di aplikasi desktop:
+
+- Tombol **Jalankan** atau **Hentikan**, dan ganti port.
+- **Publikasikan lewat Tailscale** menjalankan `tailscale serve --bg <port>` untuk Anda (dan mematikannya saat dihentikan). Nama perangkat Anda di tailnet ditampilkan.
+- **Tanpa token** dan daftar **Host yang diizinkan** (lihat bagian di bawah). Tombol "Pakai nama ini" menambahkan nama Tailscale perangkat ini.
+- Bila memakai token: tampilkan, salin, atau ganti token dari sana.
+
+Pengaturan disimpan di `<DataDir>/web.json` dan server menyala otomatis saat daemon mulai bila terakhir Anda biarkan aktif. Flag `--web` tetap berlaku dan menang atas pengaturan tersimpan; pada mode itu halaman pengaturan hanya-baca. Halaman ini hanya ada di aplikasi desktop, bukan di browser, supaya Anda tidak mematikan akses Anda sendiri.
+
 ## Tanpa token (`--web-no-auth`)
 
 Bila Anda sudah mengandalkan Tailscale untuk membatasi siapa yang bisa menjangkau mesin ini, token bisa dimatikan:

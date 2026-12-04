@@ -78,29 +78,25 @@ func run() int {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
+	var static fs.FS
+	if *webDir != "" {
+		static = os.DirFS(*webDir)
+	}
+	webMgr := webui.NewManager(dataDir, srv, static, logger)
+	webMgr.RegisterIPC(srv)
+	defer webMgr.Close()
 	if *webAddr != "" {
-		var static fs.FS
-		if *webDir != "" {
-			static = os.DirFS(*webDir)
-		}
-		ws, werr := webui.New(webui.Options{
-			Addr: *webAddr, DataDir: dataDir, IPC: srv, Static: static,
-			Logger: logger, AllowNonLoopback: *webAny,
+		// Flag --web menang atas pengaturan tersimpan dan tidak mengubahnya.
+		werr := webMgr.StartForced(webui.Options{
+			Addr: *webAddr, AllowNonLoopback: *webAny,
 			NoAuth: *webNoAuth, AllowHosts: strings.Split(*webHosts, ","),
 		})
 		if werr != nil {
 			fmt.Fprintln(os.Stderr, "shikigamid:", werr)
 			return 1
 		}
-		go func() {
-			err := ws.Run(ctx, func(addr string) {
-				logger.Info("UI web aktif", "addr", addr, "token", webui.TokenPath(dataDir),
-					"petunjuk", "ambil token: shikigamictl web token", "tanpa_token", *webNoAuth)
-			})
-			if err != nil {
-				logger.Error("UI web berhenti dengan galat", "err", err)
-			}
-		}()
+	} else {
+		go webMgr.AutoStart()
 	}
 
 	logger.Info("shikigamid mulai", "version", version, "pid", os.Getpid(), "socket", socketPath, "modules", moduleNames())
