@@ -8,6 +8,7 @@
   import DropOverlay from './DropOverlay.svelte';
   import Splitter from './Splitter.svelte';
   import { installLayoutShortcuts, splitPaneWithNewSession } from './shortcuts';
+  import { isMobile, showView } from '../../lib/mobile';
 
   let { store = layout }: { store?: LayoutStore } = $props();
 
@@ -20,7 +21,12 @@
 
   const all = $derived(leaves(doc));
   const indexOf = $derived(new Map(all.map((l, i) => [l.id, i + 1])));
-  const maxId = $derived(doc.maximizedId && findLeaf(doc, doc.maximizedId) ? doc.maximizedId : null);
+  // Di mobile hanya satu pane yang tampil penuh: yang fokus (atau yang pertama).
+  const maxId = $derived(
+    $isMobile
+      ? ((doc.focusId && findLeaf(doc, doc.focusId) ? doc.focusId : all[0]?.id) ?? null)
+      : doc.maximizedId && findLeaf(doc, doc.maximizedId) ? doc.maximizedId : null,
+  );
   const maxPath = $derived(maxId ? pathOf(doc, maxId) : null);
   const tabs = $derived(allTabs(doc));
   const visibleTabIds = $derived(
@@ -134,7 +140,14 @@
   {#if doc.root}
     {@render renderNode(doc.root, '', 1)}
   {:else}
-    <div class="empty">Belum ada pane. Buka sesi dari sidebar atau file dari panel file.</div>
+    <div class="empty">
+      {#if $isMobile}
+        <p>Belum ada sesi yang dibuka.</p>
+        <button type="button" class="to-sessions" onclick={() => showView('left')}>Buka daftar sesi</button>
+      {:else}
+        Belum ada pane. Buka sesi dari sidebar atau file dari panel file.
+      {/if}
+    </div>
   {/if}
   <DropOverlay />
 </div>
@@ -172,6 +185,7 @@
     pointer-events: none;
     z-index: 2;
   }
+  .to-sessions { margin-top: 8px; min-height: 44px; padding: 0 18px; border-radius: 10px; background: var(--accent); border-color: var(--accent); color: #fff; font-size: 15px; }
   .empty {
     margin: auto;
     color: var(--fg-muted);
