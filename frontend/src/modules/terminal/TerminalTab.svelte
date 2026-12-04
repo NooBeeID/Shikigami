@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { isMac } from '../../lib/platform';
   import { Terminal } from '@xterm/xterm';
   import { FitAddon } from '@xterm/addon-fit';
   import '@xterm/xterm/css/xterm.css';
@@ -35,11 +36,27 @@
     const term = new Terminal({
       theme: { background: '#1e1e1e', foreground: '#d4d4d4', cursor: '#d4d4d4' },
       cursorBlink: true,
-      fontFamily: 'Menlo, Monaco, "Courier New", monospace',
+      fontFamily: 'Menlo, Monaco, "Cascadia Mono", Consolas, "Courier New", monospace',
       fontSize: fontSize ?? currentTerminalFontSize(),
       scrollback,
       allowProposedApi: false,
     });
+    if (!isMac) {
+      // Gaya Windows Terminal: Ctrl+C menyalin bila ada seleksi (kalau tidak, SIGINT),
+      // Ctrl+Shift+C selalu menyalin, Ctrl+V / Ctrl+Shift+V menempel lewat event paste browser.
+      term.attachCustomKeyEventHandler((e) => {
+        if (e.type !== 'keydown' || !e.ctrlKey || e.altKey || e.metaKey) return true;
+        const k = e.key.toLowerCase();
+        if (k === 'c' && (e.shiftKey || term.hasSelection())) {
+          const sel = term.getSelection();
+          if (sel) void navigator.clipboard.writeText(sel).catch(() => {});
+          e.preventDefault();
+          return false;
+        }
+        if (k === 'v') return false; // biarkan browser memicu paste; xterm yang menanganinya
+        return true;
+      });
+    }
     const fit = new FitAddon();
     term.loadAddon(fit);
     let opened = false;

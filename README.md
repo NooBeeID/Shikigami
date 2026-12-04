@@ -22,7 +22,7 @@ Status: sembilan tiket pertama (fase 0–3 di spec) sudah ter-merge dan build lu
 - **Monitor resource**: CPU dan memori total proses Shikigami tampil di bilah atas; klik untuk rincian per proses: daemon, app (termasuk WebKit), dan tiap sesi. Diukur tiap 5 detik, hanya saat jendela terlihat.
 - **Grimoire**: knowledge internal per project, dibangun dari isi project dan tampil sebagai buku dan chapter di item rail Grimoire (icon buku). Bila belum pernah dibangun, panel menampilkan tombol Generate Grimoire; bisa juga lewat `shikigamictl grimoire build`. Knowledge di-inject ke sesi dengan ukuran token terukur, di-refresh inkremental dengan penanda chapter yang usang (stale), dan bisa memakai LLM. Disimpan di data dir Shikigami, bukan di repo project.
 
-Belum ada: penataan project otomatis (fase 5 di spec), Windows, syntax highlighting.
+Belum ada: penataan project otomatis (fase 5 di spec), syntax highlighting.
 
 ## Prasyarat
 
@@ -52,6 +52,21 @@ Hasil ada di `build/bin/` (`shikigamid`, `shikigamictl`, `shikigami`). Target la
 - `make check`: `go build ./...`
 
 Tidak ada unit test; satu-satunya guard adalah build yang lulus.
+
+## Windows
+
+Prasyarat: Go, Node.js, dan WebView2 Runtime (sudah ada di Windows 10/11 terbaru). Sesi terminal memakai ConPTY, jadi butuh Windows 10 versi 1809 atau lebih baru.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\build.ps1     # hasil: build\bin\shikigami.exe, shikigamid.exe, shikigamictl.exe
+build\bin\shikigami.exe
+```
+
+- Shell default: `pwsh`, lalu `powershell`, lalu `%COMSPEC%`.
+- Data: `%LOCALAPPDATA%\shikigami` (override dengan `SHIKIGAMI_DATA_DIR`). Daemon memakai unix socket (AF_UNIX, didukung Windows 10+).
+- Pintasan: macOS memakai ⌘; Windows memakai `Ctrl+Shift` (varian: `Ctrl+Shift+Alt`) agar tidak bentrok dengan Ctrl+B/D/K/T milik terminal. Contoh: `Ctrl+Shift+T` sesi baru, `Ctrl+Shift+D` split, `Ctrl+Shift+K` palette, `Ctrl+Shift+B` sidebar.
+- Menghentikan daemon: `Stop-Process -Name shikigamid`.
+- Target `make`, `make-app.sh`, dan `install.sh` hanya untuk macOS.
 
 ## Menjalankan
 

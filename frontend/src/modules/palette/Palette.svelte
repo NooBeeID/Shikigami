@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
+  import { matchMod } from '../../lib/platform';
   import { paletteOpen, closePalette, togglePalette } from './state';
   import { paletteActions, paletteSources, type PaletteItem, type PaletteSourceKind } from './registry';
   import { fuzzyFilter, GROUP_LIMIT } from './fuzzy';
@@ -26,7 +27,7 @@
   const flat = $derived(groups.flatMap((g) => g.items));
 
   function onGlobalKey(e: KeyboardEvent) {
-    if (e.metaKey && !e.altKey && !e.shiftKey && !e.ctrlKey && e.code === 'KeyK') {
+    if (matchMod(e, 'KeyK')) {
       e.preventDefault();
       e.stopPropagation();
       togglePalette();

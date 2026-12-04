@@ -7,19 +7,22 @@ import (
 	"os/exec"
 	"path/filepath"
 	"sync"
-	"syscall"
 	"time"
 
 	"github.com/NooBeeID/shikigami/internal/ipc"
 	"github.com/NooBeeID/shikigami/internal/paths"
+	"github.com/NooBeeID/shikigami/internal/platform"
 )
 
 const (
-	daemonBinaryName   = "shikigamid"
+	daemonBaseName     = "shikigamid"
 	daemonLogName      = "shikigamid.log"
 	daemonWaitTimeout  = 5 * time.Second
 	daemonWaitInterval = 100 * time.Millisecond
 )
+
+// daemonBinaryName adalah nama berkas biner daemon (Windows: .exe).
+var daemonBinaryName = daemonBaseName + exeSuffix
 
 var (
 	daemonStartupMu  sync.RWMutex
@@ -72,7 +75,7 @@ func findDaemonBinary() (string, error) {
 		}
 		for _, c := range candidates {
 			st, serr := os.Stat(c)
-			if serr == nil && !st.IsDir() && st.Mode().Perm()&0o111 != 0 {
+			if serr == nil && !st.IsDir() && isExecutable(st) {
 				return c, nil
 			}
 		}
@@ -116,7 +119,7 @@ func spawnDaemon(bin string) error {
 		cmd.Stdout = logf
 		cmd.Stderr = logf
 	}
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+	platform.Detach(cmd)
 	err := cmd.Start()
 	if logf != nil {
 		logf.Close()

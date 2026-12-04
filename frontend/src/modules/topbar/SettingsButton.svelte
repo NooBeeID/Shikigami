@@ -1,5 +1,6 @@
 <script lang="ts">
   import { zoom, tidyGrid } from '../shell';
+  import { hint as kbd } from '../../lib/platform';
   import { toggleLeft, toggleRight, leftSidebar, rightSidebar } from '../../lib/stores/shell';
   import { errText } from './util';
   import { openSettings } from '../settings';
@@ -13,13 +14,13 @@
   type Item = { label: string; hint?: string; run: () => void };
   const groups = $derived<Item[][]>([
     [
-      { label: 'Perbesar', hint: '⌘=', run: () => zoom('in') },
-      { label: 'Perkecil', hint: '⌘-', run: () => zoom('out') },
-      { label: `Reset zoom (${$zoomPercent}%)`, hint: '⌘0', run: () => zoom('reset') },
+      { label: 'Perbesar', hint: kbd('⌘=', 'Ctrl+='), run: () => zoom('in') },
+      { label: 'Perkecil', hint: kbd('⌘-', 'Ctrl+-'), run: () => zoom('out') },
+      { label: `Reset zoom (${$zoomPercent}%)`, hint: kbd('⌘0', 'Ctrl+0'), run: () => zoom('reset') },
     ],
     [
-      { label: `${$leftSidebar.visible ? 'Sembunyikan' : 'Tampilkan'} sidebar kiri`, hint: '⌘B', run: toggleLeft },
-      { label: `${$rightSidebar.visible ? 'Sembunyikan' : 'Tampilkan'} sidebar kanan`, hint: '⌥⌘B', run: toggleRight },
+      { label: `${$leftSidebar.visible ? 'Sembunyikan' : 'Tampilkan'} sidebar kiri`, hint: kbd('⌘B', 'Ctrl+Shift+B'), run: toggleLeft },
+      { label: `${$rightSidebar.visible ? 'Sembunyikan' : 'Tampilkan'} sidebar kanan`, hint: kbd('⌥⌘B', 'Ctrl+Shift+Alt+B'), run: toggleRight },
     ],
     [{ label: 'Susun grid', run: tidyGrid }],
     [{

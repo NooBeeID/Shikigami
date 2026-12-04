@@ -228,3 +228,13 @@ func (b *Bridge) SetPageZoom(percent float64) {
 	}
 	setNativePageZoom(percent / 100)
 }
+
+// quit menutup aplikasi lewat runtime Wails; no-op bila ctx belum ada.
+func (b *Bridge) quit() {
+	b.ctxMu.RLock()
+	ctx := b.ctx
+	b.ctxMu.RUnlock()
+	if ctx != nil {
+		runtime.Quit(ctx)
+	}
+}
