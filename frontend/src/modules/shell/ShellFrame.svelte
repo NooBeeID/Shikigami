@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { get } from 'svelte/store';
   import type { Snippet } from 'svelte';
   import './shell.css';
   import { leftSidebar, rightSidebar } from '../../lib/stores/shell';
@@ -9,14 +10,35 @@
   import LayoutHeaderHost from './LayoutHeaderHost.svelte';
   import { installShellShortcuts } from './shortcuts';
   import NewSessionPicker from './NewSessionPicker.svelte';
+  import { isMobile, mobileView, showView } from '../../lib/mobile';
+  import { layout } from '../../lib/stores/layout';
+  import MobileNav from '../mobile/MobileNav.svelte';
+  import MobileKeys from '../mobile/MobileKeys.svelte';
 
   let { topbar, left, center, right }: { topbar: Snippet; left?: Snippet; center: Snippet; right: Snippet } = $props();
 
   onMount(() => installShellShortcuts());
+
+  // Mode mobile: setelah mengetuk sesi atau file di panel samping, pindah ke terminal/konten.
+  // Hanya perubahan layout yang menyusul ketukan (<700 ms) yang dihitung, supaya perubahan
+  // di latar (sesi selesai, sinkronisasi) tidak menarik pengguna dari panel yang sedang dibaca.
+  let lastTap = 0;
+  onMount(() => {
+    const tap = () => { lastTap = performance.now(); };
+    window.addEventListener('pointerup', tap, true);
+    let first = true;
+    const unsub = layout.subscribe(() => {
+      if (first) { first = false; return; }
+      if (get(isMobile) && get(mobileView) !== 'center' && performance.now() - lastTap < 700) showView('center');
+    });
+    return () => { window.removeEventListener('pointerup', tap, true); unsub(); };
+  });
 </script>
 
 <div
   class="shell-frame"
+  class:mobile={$isMobile}
+  data-view={$isMobile ? $mobileView : undefined}
   style="--left-w:{$leftSidebar.visible ? $leftSidebar.width : 0}px; --right-w:{$rightSidebar.visible ? $rightSidebar.width : 0}px"
 >
   <header class="topbar-slot">{@render topbar()}</header>
@@ -29,12 +51,14 @@
     <main class="center">
       <LayoutHeaderHost />
       <div class="center-body">{@render center()}</div>
+      {#if $isMobile}<MobileKeys />{/if}
     </main>
     <aside class="side right">
       {@render right()}
       <Resizer side="right" />
     </aside>
   </div>
+  {#if $isMobile}<MobileNav />{/if}
 </div>
 <NewSessionPicker />
 

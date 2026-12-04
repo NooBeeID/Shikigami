@@ -15,6 +15,7 @@
   } from './terminal-client';
   import { currentTerminalFontSize, registerTerminalInstance } from './font-scale';
   import { registerTerminalPaste } from './paste';
+  import { applyStickyMods } from '../../lib/mobile';
 
   let { sessionId, scrollback = 2000, visible = true, fontSize, onTitle }:
     { sessionId: string; scrollback?: number; visible?: boolean; fontSize?: number; onTitle?: (t: string) => void } = $props();
@@ -153,7 +154,7 @@
 
     term.onData((d) => {
       if (ended) return;
-      writeSession(id, d).catch(() => {});
+      writeSession(id, applyStickyMods(d)).catch(() => {});
     });
 
     applyVisible = (v) => {

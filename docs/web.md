@@ -58,6 +58,17 @@ Gunakan HTTPS: browser mewajibkan konteks aman untuk clipboard dan fitur PWA.
 
 > Nama `*.ts.net` yang mendapat sertifikat tercatat di log transparansi sertifikat publik (hanya nama mesin dan tailnet, bukan isi). Bila itu masalah, pakai domain sendiri yang A record-nya menunjuk ke IP Tailscale komputer, dengan sertifikat lewat reverse proxy seperti Caddy.
 
+## Tampilan mobile
+
+Di layar sempit (lebar <= 768 px, atau HP landscape) UI otomatis berganti ke tata letak satu panel. Aplikasi desktop tidak berubah.
+
+- **Navigasi bawah**: Sesi, Terminal, File, dan Lainnya (Lark, Thread, Grimoire, Dashboard, Pengaturan).
+- **Bar tombol terminal**: Esc, Tab, Ctrl (tempel sekali, lalu ketik huruf), panah (tahan untuk mengulang), `| ~ / -`, `^C`, dan Tempel. Tombol paling kiri menyembunyikan keyboard.
+- **Keyboard virtual**: tinggi aplikasi mengikuti visual viewport, jadi terminal dan bar tombol tidak tertutup keyboard.
+- **Satu pane terlihat**: pane yang fokus. Split dan drag pane dimatikan di layar kecil.
+- **Dialog penuh layar**, input 16 px (iOS tidak memperbesar halaman), dan area aman untuk poni dan indikator beranda.
+- **Pasang sebagai aplikasi**: di Safari pilih Bagikan, lalu Tambah ke Layar Utama. Di Chrome Android pilih Instal aplikasi. Berjalan tanpa bar alamat.
+
 ## Perbedaan dengan aplikasi desktop
 
 UI-nya sama, dengan penyesuaian ini:
