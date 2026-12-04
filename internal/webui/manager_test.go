@@ -160,3 +160,17 @@ func TestManagerListenFailure(t *testing.T) {
 		t.Fatal("Enabled harus kembali false")
 	}
 }
+
+func TestManagerConfigureInvalidatesTailscaleCache(t *testing.T) {
+	m, f, _ := newMgr(t)
+	f.json = `{"Web":{"x":{"Handlers":{"/":{"Proxy":"http://127.0.0.1:8787"}}}}}`
+	if !m.Status(context.Background()).Tailscale.Serving {
+		t.Fatal("port 8787 harus terdeteksi dipublikasikan")
+	}
+	if err := m.Configure(Config{Port: 8799}); err != nil {
+		t.Fatal(err)
+	}
+	if m.Status(context.Background()).Tailscale.Serving {
+		t.Fatal("setelah ganti port, status serving harus dihitung ulang")
+	}
+}

@@ -277,6 +277,7 @@ func (m *Manager) Configure(c Config) error {
 	}
 	old := m.cfg
 	running := m.cancel != nil
+	m.tsAt = time.Time{} // port bisa berubah: jangan pakai cache status Tailscale lama
 	c.Enabled = old.Enabled
 	m.cfg = c
 	if err := m.save(); err != nil {
