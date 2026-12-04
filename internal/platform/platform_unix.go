@@ -34,3 +34,13 @@ func KillTree(pid int) {
 func Detach(cmd *exec.Cmd) {
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 }
+
+// HideWindow tidak berpengaruh di unix (tidak ada jendela konsol).
+func HideWindow(cmd *exec.Cmd) {}
+
+// Terminate meminta proses pid berhenti baik-baik (SIGTERM).
+func Terminate(pid int) {
+	if pid > 0 {
+		_ = syscall.Kill(pid, syscall.SIGTERM)
+	}
+}

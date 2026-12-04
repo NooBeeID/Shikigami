@@ -42,6 +42,11 @@ foreach ($f in $files + "uninstall.ps1", "uninstall.cmd") {
     }
 }
 
+# Biner server untuk fitur Remote (SSH), dipakai saat memasang daemon di server.
+if (Test-Path (Join-Path $src "remote")) {
+    Copy-Item (Join-Path $src "remote") $InstallDir -Recurse -Force
+}
+
 $exe = Join-Path $InstallDir "shikigami.exe"
 
 if (-not $NoShortcut) {

@@ -17,6 +17,9 @@ import (
 var version = "dev"
 
 func main() {
+	if code, ok := runSubcommand(os.Args[1:]); ok {
+		os.Exit(code)
+	}
 	os.Exit(run())
 }
 

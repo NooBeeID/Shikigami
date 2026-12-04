@@ -14,7 +14,9 @@ import (
 type Command struct {
 	Name    string
 	Summary string
-	Run     func(ctx context.Context, c *ipc.Client, args []string) error
+	// NoDaemon: command tidak butuh daemon lokal (Run menerima client nil).
+	NoDaemon bool
+	Run      func(ctx context.Context, c *ipc.Client, args []string) error
 }
 
 var commands = map[string]Command{}

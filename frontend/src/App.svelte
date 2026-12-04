@@ -2,7 +2,8 @@
   import './styles/theme.css';
   import './styles/base.css';
   import { onMount, onDestroy } from 'svelte';
-  import { connection, initStores, activeWorkspaceId } from './lib/stores';
+  import { get } from 'svelte/store';
+  import { connection, initStores, activeWorkspaceId, openWorkspace, workspaces } from './lib/stores';
   import LayoutArea from './modules/layout/LayoutArea.svelte';
   import { Welcome } from './modules/welcome';
   import { ShellFrame, RightPanel } from './modules/shell';
@@ -13,6 +14,9 @@
   import Toast from './modules/openfolder/Toast.svelte';
   import { SettingsModal } from './modules/settings';
   import ZoomHud from './modules/zoom/ZoomHud.svelte';
+  import RemoteFolderPicker from './modules/remote/RemoteFolderPicker.svelte';
+  import ConnectionBanner from './modules/remote/ConnectionBanner.svelte';
+  import { hostState, connectHost, setReopenProvider, takeReopenWorkspace } from './modules/remote/host';
 
   let dispose: (() => void) | null = null;
 
@@ -20,7 +24,13 @@
     dispose?.();
     dispose = null;
     dispose = await initStores();
+    // Setelah tersambung ulang ke server: kembali ke workspace yang sedang dibuka.
+    const reopen = takeReopenWorkspace();
+    if (reopen && get(workspaces).some((w) => w.id === reopen)) {
+      try { await openWorkspace(reopen); } catch { /* biarkan di layar awal */ }
+    }
   }
+  setReopenProvider(() => get(activeWorkspaceId));
 
   onMount(() => {
     void start();
@@ -33,6 +43,10 @@
     <h2>Tidak bisa terhubung ke daemon</h2>
     <p class="msg">{$connection.message}</p>
     <button onclick={start}>Coba lagi</button>
+    {#if $hostState.active !== ''}
+      <p class="msg">Sedang bekerja di server <b>{$hostState.active}</b>.</p>
+      <button onclick={() => connectHost('')}>Pindah ke Local</button>
+    {/if}
   </div>
 {:else if $connection.state === 'connecting'}
   <div class="center"><p>Menghubungkan ke daemon...</p></div>
@@ -47,6 +61,8 @@
   <SettingsModal />
   <div class="toast-host"><Toast /></div>
   <ZoomHud />
+  <RemoteFolderPicker />
+  <ConnectionBanner />
 {/if}
 
 <style>

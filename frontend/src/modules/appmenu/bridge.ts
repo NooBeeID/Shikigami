@@ -1,4 +1,5 @@
 import type { AppConfig } from './types';
+import { remoteActive, pickRemoteDirectory } from '../remote/host';
 
 function bridge(): any {
   return (window as any).go?.main?.Bridge;
@@ -25,6 +26,8 @@ export async function setAppConfig(patch: Partial<AppConfig>): Promise<AppConfig
 }
 
 export async function pickDirectory(): Promise<string | null> {
+  // Bekerja di server remote: dialog native hanya melihat disk lokal, jadi pakai pemilih server.
+  if (remoteActive()) return pickRemoteDirectory();
   try {
     const fn = bridge()?.OpenDirectoryDialog;
     if (typeof fn !== 'function') return null;

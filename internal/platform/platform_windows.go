@@ -59,4 +59,12 @@ func Detach(cmd *exec.Cmd) {
 	}
 }
 
+// HideWindow mencegah jendela konsol muncul saat cmd dijalankan dari aplikasi GUI.
+func HideWindow(cmd *exec.Cmd) {
+	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: createNoWindow}
+}
+
+// Terminate menghentikan proses pid (Windows tidak punya sinyal lunak lintas proses).
+func Terminate(pid int) { KillTree(pid) }
+
 func lowerBase(p string) string { return strings.ToLower(filepath.Base(p)) }

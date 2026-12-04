@@ -68,6 +68,12 @@ build\bin\shikigami.exe
 - Menghentikan daemon: `Stop-Process -Name shikigamid`.
 - Target `make`, `make-app.sh`, dan `install.sh` hanya untuk macOS.
 
+## Remote (SSH)
+
+Claude dan agen bisa berjalan di server/komputer lain; Shikigami di laptop menjadi tampilannya, jadi file proyek tidak memakan disk laptop. Otentikasi memakai SSH public key dan tidak ada port yang dibuka. Agen di server tetap berjalan saat koneksi putus.
+
+Settings → **Remote (SSH)** → isi `user@host` → **Pasang & simpan**, lalu pilih host di topbar. Dari CLI: `shikigamictl remote add rumah user@host`. Panduan lengkap (persiapan server, Tailscale untuk beda jaringan, Windows, batasan): [docs/remote.md](docs/remote.md).
+
 ## Menjalankan
 
 ```
@@ -94,7 +100,7 @@ build/bin/shikigamictl info
 build/bin/shikigamictl help
 ```
 
-Perintah `shikigamictl`: `fs`, `info`, `mention`, `ping`, `provider`, `session`, `status`, `workspace`. Flag `--socket <path>` mengganti socket default. Contoh: `shikigamictl session new`, `shikigamictl session list`, `shikigamictl workspace list`.
+Perintah `shikigamictl`: `fs`, `info`, `mention`, `ping`, `provider`, `remote`, `session`, `status`, `workspace`. Flag `--socket <path>` mengganti socket default. Contoh: `shikigamictl session new`, `shikigamictl session list`, `shikigamictl workspace list`.
 
 ## Arsitektur
 
