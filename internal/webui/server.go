@@ -52,7 +52,7 @@ type Options struct {
 	// NoAuth mematikan token: siapa pun yang bisa menjangkau alamat ini langsung masuk.
 	// Hanya untuk loopback di belakang tailscale serve; Host dibatasi (anti DNS rebinding).
 	NoAuth     bool
-	AllowHosts []string // host tambahan yang diterima saat NoAuth (selain localhost dan *.ts.net)
+	AllowHosts []string // bila diisi, saat NoAuth hanya host ini (dan localhost) yang diterima; kosong = localhost dan *.ts.net
 }
 
 // Server adalah server HTTP untuk UI web.
@@ -152,15 +152,17 @@ func (s *Server) hostAllowed(hostport string) bool {
 	case "localhost", "127.0.0.1", "::1":
 		return true
 	}
-	if strings.HasSuffix(h, ".ts.net") {
-		return true
-	}
+	explicit := false
 	for _, a := range s.opts.AllowHosts {
-		if a = strings.TrimSpace(a); a != "" && strings.EqualFold(a, h) {
-			return true
+		if a = strings.TrimSpace(a); a != "" {
+			explicit = true
+			if strings.EqualFold(a, h) {
+				return true
+			}
 		}
 	}
-	return false
+	// Tanpa daftar eksplisit, terima nama Tailscale mana pun; dengan daftar, hanya yang tercantum.
+	return !explicit && strings.HasSuffix(h, ".ts.net")
 }
 
 // Run melayani sampai ctx selesai. ready (opsional) menerima alamat yang dipakai.

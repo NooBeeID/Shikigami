@@ -416,7 +416,7 @@ func TestNoAuthHostGuard(t *testing.T) {
 	for host, want := range map[string]int{
 		"evil.example.com":    http.StatusForbidden,
 		"shk.example.test":    http.StatusOK,
-		"noobee.tail1.ts.net": http.StatusOK,
+		"noobee.tail1.ts.net": http.StatusForbidden, // daftar eksplisit mengganti *.ts.net
 		"localhost:8787":      http.StatusOK,
 	} {
 		req, _ := http.NewRequest(http.MethodGet, ts.URL+"/api/session", nil)
@@ -437,5 +437,12 @@ func TestNoAuthRejectsNonLoopbackCombo(t *testing.T) {
 	is := ipc.NewServer(filepath.Join(dir, "ipc.sock"), slog.New(slog.DiscardHandler))
 	if _, err := New(Options{Addr: "0.0.0.0:1", DataDir: dir, IPC: is, NoAuth: true, AllowNonLoopback: true}); err == nil {
 		t.Fatal("harus ditolak")
+	}
+}
+
+func TestNoAuthDefaultAllowsTailnetNames(t *testing.T) {
+	s := &Server{opts: Options{NoAuth: true}}
+	if !s.hostAllowed("noobee.tail1.ts.net") || !s.hostAllowed("localhost:1") || s.hostAllowed("evil.com") {
+		t.Fatal("default: ts.net dan localhost boleh, lainnya tidak")
 	}
 }

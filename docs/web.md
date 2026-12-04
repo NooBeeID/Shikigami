@@ -72,7 +72,7 @@ Perangkat mana pun di tailnet Anda langsung masuk tanpa layar login. Yang perlu 
 - Daemon bisa menjalankan shell. Siapa pun yang bisa membuka alamatnya punya akses setara akun Anda di mesin ini.
 - Karena `tailscale serve` meneruskan lewat loopback, daemon tidak bisa membedakan perangkat Anda dari perangkat lain di tailnet. Pastikan tailnet hanya berisi perangkat Anda sendiri, atau batasi lewat ACL Tailscale.
 - Jangan pakai `tailscale funnel` (internet publik) bersama opsi ini.
-- Hanya diterima Host `localhost`, `127.0.0.1`, `::1`, dan `*.ts.net` (anti DNS rebinding). Domain lain: `--web-allow-host nama.domain` (env `SHIKIGAMI_WEB_ALLOW_HOST`).
+- Host dibatasi (anti DNS rebinding). Bawaan: `localhost`, `127.0.0.1`, `::1`, dan `*.ts.net`. Lebih ketat: `--web-allow-host noobee.tailxxxx.ts.net` (env `SHIKIGAMI_WEB_ALLOW_HOST`, pisahkan koma); bila diisi, hanya host itu dan localhost yang diterima.
 - Tidak bisa digabung dengan `--web-allow-nonloopback`.
 
 ## Perbedaan dengan aplikasi desktop
