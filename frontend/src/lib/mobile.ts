@@ -3,7 +3,7 @@
 // tetap memakai tata letak desktop.
 import { get, writable } from 'svelte/store';
 import { isWeb } from './ipc';
-import { setTerminalFontScale } from '../modules/terminal/font-scale';
+import { setTerminalFontScale, BASE_FONT_SIZE } from '../modules/terminal/font-scale';
 
 /** Lebar sempit (HP portrait) atau layar pendek berbasis sentuhan (HP landscape). */
 export const MOBILE_QUERY = '(max-width: 768px), (max-height: 500px) and (pointer: coarse)';
@@ -21,7 +21,7 @@ export const ctrlSticky = writable(false);
 export const kbdOpen = writable(false);
 
 const SCALE_KEY = 'shikigami.mobile.termScale';
-export const TERM_SCALE_MIN = 60;
+export const TERM_SCALE_MIN = 50;
 export const TERM_SCALE_MAX = 180;
 const clampScale = (n: number) => Math.min(TERM_SCALE_MAX, Math.max(TERM_SCALE_MIN, Math.round(n / 5) * 5));
 
@@ -44,6 +44,41 @@ export function setTermScale(percent: number): void {
 }
 export function zoomTerm(step: number): void {
   setTermScale(get(termScale) + step);
+}
+
+/** Terminal yang sedang tampil (bukan yang tersembunyi di tab/panel lain). */
+function visibleXterm(): HTMLElement | null {
+  const ae = document.activeElement?.closest?.('.xterm') as HTMLElement | null;
+  if (ae) return ae;
+  for (const el of document.querySelectorAll<HTMLElement>('.xterm')) {
+    const r = el.getBoundingClientRect();
+    if (r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden' && el.offsetParent) return el;
+  }
+  return null;
+}
+
+/**
+ * Pilih font terbesar yang masih memuat `cols` kolom di lebar terminal saat ini, supaya TUI
+ * (mis. Claude) yang dirancang untuk 80 kolom tidak terpotong atau membungkus. Mengembalikan
+ * persen skala yang dipakai; di portrait HP hasilnya kecil, di landscape lebih besar.
+ */
+export function fitTermCols(cols = 80): number {
+  const el = visibleXterm();
+  if (!el) return get(termScale);
+  const host = el.parentElement ?? el;
+  const avail = host.clientWidth - 16; // scrollbar dan padding
+  const ctx = document.createElement('canvas').getContext('2d');
+  if (!ctx) return get(termScale);
+  const family = getComputedStyle(el.querySelector('.xterm-rows') ?? el).fontFamily;
+  for (let pct = TERM_SCALE_MAX; pct >= TERM_SCALE_MIN; pct -= 5) {
+    ctx.font = `${Math.round((BASE_FONT_SIZE * pct) / 100)}px ${family}`;
+    if (Math.floor(avail / ctx.measureText('W').width) >= cols) {
+      setTermScale(pct);
+      return pct;
+    }
+  }
+  setTermScale(TERM_SCALE_MIN);
+  return TERM_SCALE_MIN;
 }
 
 /** Cubit dua jari di atas terminal untuk memperbesar/memperkecil font. */
