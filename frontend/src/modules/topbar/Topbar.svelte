@@ -7,6 +7,7 @@
   import WindowControls from './WindowControls.svelte';
   import HostSwitcher from '../remote/HostSwitcher.svelte';
   import { isWindows } from '../../lib/platform';
+  import { isWeb } from '../../lib/ipc';
 
   // Store dibuat sekali di level skrip.
   const leftItems = topbarItems('left');
@@ -38,7 +39,7 @@
       {@const C = it.component}
       <div class="slot"><C /></div>
     {/each}
-    <HostSwitcher />
+    {#if !isWeb}<HostSwitcher />{/if}
     <SessionCounter />
     {#each rightAfter as it (it.id)}
       {@const C = it.component}
@@ -46,7 +47,7 @@
     {/each}
     <SettingsButton />
   </div>
-  {#if isWindows}<WindowControls />{/if}
+  {#if isWindows && !isWeb}<WindowControls />{/if}
 </header>
 
 <style>

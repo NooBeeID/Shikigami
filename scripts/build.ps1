@@ -28,6 +28,8 @@ New-Item -ItemType Directory -Force build\bin, app\dist | Out-Null
 Get-ChildItem app\dist -Force | Where-Object Name -ne ".gitkeep" | Remove-Item -Recurse -Force
 Copy-Item frontend\dist\* app\dist -Recurse -Force
 
+& "$PSScriptRoot\embed-ui.ps1"
+
 $ld = "-X main.version=$Version"
 go build -ldflags $ld -o build\bin\shikigamid.exe .\cmd\shikigamid
 if ($LASTEXITCODE) { throw "build shikigamid gagal" }

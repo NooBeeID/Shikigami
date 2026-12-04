@@ -1,6 +1,8 @@
 # Web UI: Shikigami lewat browser
 
-Status: usulan (belum diimplementasi). Tanggal: 2026-12-05.
+Status: fase 1 (W1–W4) diimplementasi di branch yang sama dengan spec ini; fase 2 (W5, layar kecil) belum. Tanggal: 2026-12-05.
+
+Keputusan pertanyaan terbuka saat implementasi: (1) ukuran PTY mengikuti klien yang terakhir mengirim resize (perilaku daemon yang ada, tanpa perubahan); (2) konfigurasi app di mode web disimpan di `localStorage` browser, karena sifatnya per perangkat (zoom dan sejenisnya), jadi daemon tidak perlu `app.config.*`; (3) unggah file dari browser ditunda; (4) satu token untuk semua perangkat. Dokumen pemakaian: [docs/web.md](../../web.md).
 
 ## Tujuan
 
@@ -37,7 +39,7 @@ Yang tidak lewat celah itu dan perlu pengganti (daftar lengkap, dari `grep` kode
 | Fungsi desktop | Di web |
 |---|---|
 | `Bridge.OpenDirectoryDialog` (dialog folder native) | Pemilih folder milik server yang sudah ada dari fitur Remote (`RemoteFolderPicker`, `fs.browse`) |
-| `AppConfigGet` / `AppConfigSet` | Metode daemon `app.config.get/set` (konfigurasi pindah dari bridge ke daemon, dipakai kedua mode) |
+| `AppConfigGet` / `AppConfigSet` | `localStorage` browser (konfigurasi ini per perangkat) |
 | `AppPID` (monitor resource per proses app) | Tidak ada baris "App" di mode web; daemon dan sesi tetap tampil |
 | `runtime.BrowserOpenURL` | `window.open(url, '_blank', 'noopener')` |
 | `runtime.EventsOn` untuk event menu, `host:state`, `host:install` | Menu native tidak ada; `host:*` tidak berlaku (lihat di bawah) |
@@ -57,7 +59,7 @@ Pemisahan itu dibuat satu lapisan, `lib/native.ts`, yang punya dua implementasi 
 - Menyajikan `frontend/dist` lewat `go:embed`. Biner daemon membesar sebesar ukuran dist; ukur dulu, dan bila terlalu besar sajikan dari direktori yang dikonfigurasi.
 - `/ws`: tiap koneksi WebSocket adalah satu klien IPC. Pesan teks berisi satu objek JSON-RPC (sama dengan satu baris di unix socket). Dispatcher dan penyiaran event memakai kode `internal/ipc` yang ada; hanya lapisan transport yang baru. Daemon sudah melayani beberapa klien, jadi desktop dan browser bisa terhubung bersamaan.
 - Ping/pong berkala dan batas ukuran pesan. Saat koneksi putus, sesi PTY tetap hidup (perilaku daemon yang sekarang).
-- Dependensi baru: library WebSocket (kandidat `github.com/coder/websocket`). Diputuskan saat implementasi.
+- WebSocket memakai `github.com/gorilla/websocket`, yang sudah ada di modul sebagai dependensi tidak langsung (dari Wails), jadi tanpa dependensi jaringan baru.
 
 ### 2. Otentikasi (wajib, bukan opsional)
 
@@ -95,8 +97,8 @@ Fase 1 memakai UI desktop apa adanya. Itu nyaman di iPad dan browser laptop, sem
 
 ## Pertanyaan terbuka
 
-1. **Dua klien pada satu sesi**: bila desktop dan browser membuka sesi yang sama dengan ukuran terminal berbeda, siapa yang menentukan ukuran PTY? Usulan: klien yang terakhir attach atau terakhir mengetik menang; klien lain menyesuaikan tanpa mengubah ukuran PTY. Perlu diputuskan sebelum fase 1 selesai.
-2. **Konfigurasi app**: `AppConfig*` sekarang per mesin klien (jendela, zoom). Perlu dipisah mana yang milik daemon (dipakai bersama) dan mana yang tetap lokal.
+1. ~~**Dua klien pada satu sesi**~~: diputuskan: resize terakhir menang (perilaku daemon yang ada). Efek sampingnya, klien lain bisa melihat terminal terpotong atau berongga sampai mengubah ukuran sendiri.
+2. ~~**Konfigurasi app**~~: diputuskan: `localStorage` per browser.
 3. **Unggah file ke server**: drag and drop dinonaktifkan di fase 1. Perlu unggahan dari browser?
 4. **Satu token atau banyak**: satu token per perangkat (bisa dicabut satu per satu) lebih aman, tapi lebih banyak UI. Fase 1 cukup satu token.
 

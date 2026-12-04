@@ -137,6 +137,20 @@ Claude dan agen bisa berjalan di server/komputer lain; Shikigami di laptop menja
 
 Settings → **Remote (SSH)** → isi `user@host` → **Pasang & simpan**, lalu pilih host di topbar. Dari CLI: `shikigamictl remote add rumah user@host`. Panduan lengkap (persiapan server, Tailscale untuk beda jaringan, Windows, batasan): [docs/remote.md](docs/remote.md).
 
+## Web UI (browser)
+
+Shikigami juga bisa dibuka dari browser, termasuk di iPad atau HP, tanpa memasang aplikasi: komputer yang menjalankan `shikigamid` menyajikan UI yang sama, diakses lewat Tailscale. Akses setara shell, jadi wajib login dengan token.
+
+```
+shikigamid --web 127.0.0.1:8787
+shikigamictl web token
+tailscale serve --bg 8787        # lalu buka https://<nama-mesin>.<tailnet>.ts.net
+```
+
+![Shikigami di browser, ukuran iPad](docs/images/web-ipad.png)
+
+Panduan lengkap, catatan keamanan, dan batasan: [docs/web.md](docs/web.md).
+
 ## Menjalankan
 
 ```
@@ -163,7 +177,7 @@ build/bin/shikigamictl info
 build/bin/shikigamictl help
 ```
 
-Perintah `shikigamictl`: `fs`, `info`, `mention`, `ping`, `provider`, `remote`, `session`, `status`, `workspace`. Flag `--socket <path>` mengganti socket default. Contoh: `shikigamictl session new`, `shikigamictl session list`, `shikigamictl workspace list`.
+Perintah `shikigamictl`: `fs`, `info`, `mention`, `ping`, `provider`, `remote`, `session`, `status`, `web`, `workspace`. Flag `--socket <path>` mengganti socket default. Contoh: `shikigamictl session new`, `shikigamictl session list`, `shikigamictl workspace list`.
 
 ## Arsitektur
 
@@ -193,6 +207,7 @@ Perintah `shikigamictl`: `fs`, `info`, `mention`, `ping`, `provider`, `remote`, 
 - `internal/provider`: adapter claude, codex, shell
 - `internal/workspace`: workspace, project, dan konfigurasi
 - `internal/fsx`: file service (tree, baca/tulis, watch)
+- `internal/webui`: server UI web (HTTP, WebSocket, token)
 - `internal/status`: status sesi dan Idle API
 - `internal/mention`: server MCP lokal dan antrean mention
 - `app/`: app Wails dan jembatan ke daemon

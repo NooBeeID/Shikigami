@@ -3,6 +3,7 @@
   import type { Tab } from '../../layout/model';
   import { activeWorkspaceId } from '../../../lib/stores/workspaces';
   import { onEvent } from '../../../lib/ipc';
+  import { openURL } from '../../../lib/native';
   import { copyLink, sendToAgent } from '../actions';
   import { openSettings } from '../../settings';
   import { getWikiNode, parseLarkError, type WikiGetResult } from './docClient';
@@ -97,11 +98,8 @@
   }
 
   function openExternal(e: MouseEvent, href: string) {
-    const open = (window as any).runtime?.BrowserOpenURL;
-    if (typeof open === 'function') {
-      e.preventDefault();
-      open(href);
-    }
+    e.preventDefault();
+    openURL(href);
   }
 </script>
 

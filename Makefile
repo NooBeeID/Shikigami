@@ -13,6 +13,7 @@ build-ui:
 	cd frontend && npm install && npm run build
 
 build-daemon:
+	./scripts/embed-ui.sh
 	mkdir -p build/bin
 	go build -ldflags "$(LDFLAGS)" -o build/bin/shikigamid ./cmd/shikigamid
 	go build -ldflags "$(LDFLAGS)" -o build/bin/shikigamictl ./cmd/shikigamictl
@@ -34,6 +35,7 @@ run-daemon: build-daemon
 clean:
 	rm -rf build frontend/dist
 	find app/dist -mindepth 1 ! -name .gitkeep -delete
+	find internal/webui/dist -mindepth 1 ! -name .gitkeep -delete
 
 check:
 	go build ./...

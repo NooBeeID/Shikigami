@@ -7,6 +7,10 @@ frontend/dist/
 app/dist/*
 !app/dist/.gitkeep
 
+# UI web yang di-embed ke shikigamid (disalin dari frontend/dist saat build), kecuali .gitkeep
+internal/webui/dist/*
+!internal/webui/dist/.gitkeep
+
 # Lain-lain
 .DS_Store
 *.sock
