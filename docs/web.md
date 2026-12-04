@@ -69,6 +69,34 @@ Di layar sempit (lebar <= 768 px, atau HP landscape) UI otomatis berganti ke tat
 - **Dialog penuh layar**, input 16 px (iOS tidak memperbesar halaman), dan area aman untuk poni dan indikator beranda.
 - **Pasang sebagai aplikasi**: di Safari pilih Bagikan, lalu Tambah ke Layar Utama. Di Chrome Android pilih Instal aplikasi. Berjalan tanpa bar alamat.
 
+## Menyalakan dari aplikasi desktop
+
+Tanpa flag apa pun, server web bisa diatur dari **Pengaturan, Server web** di aplikasi desktop:
+
+- Tombol **Jalankan** atau **Hentikan**, dan ganti port.
+- **Publikasikan lewat Tailscale** menjalankan `tailscale serve --bg <port>` untuk Anda (dan mematikannya saat dihentikan). Nama perangkat Anda di tailnet ditampilkan.
+- **Tanpa token** dan daftar **Host yang diizinkan** (lihat bagian di bawah). Tombol "Pakai nama ini" menambahkan nama Tailscale perangkat ini.
+- Bila memakai token: tampilkan, salin, atau ganti token dari sana.
+
+Pengaturan disimpan di `<DataDir>/web.json` dan server menyala otomatis saat daemon mulai bila terakhir Anda biarkan aktif. Flag `--web` tetap berlaku dan menang atas pengaturan tersimpan; pada mode itu halaman pengaturan hanya-baca. Halaman ini hanya ada di aplikasi desktop, bukan di browser, supaya Anda tidak mematikan akses Anda sendiri.
+
+## Tanpa token (`--web-no-auth`)
+
+Bila Anda sudah mengandalkan Tailscale untuk membatasi siapa yang bisa menjangkau mesin ini, token bisa dimatikan:
+
+```sh
+shikigamid --web 127.0.0.1:8787 --web-no-auth     # atau SHIKIGAMI_WEB_NO_AUTH=1
+tailscale serve --bg 8787
+```
+
+Perangkat mana pun di tailnet Anda langsung masuk tanpa layar login. Yang perlu dipahami:
+
+- Daemon bisa menjalankan shell. Siapa pun yang bisa membuka alamatnya punya akses setara akun Anda di mesin ini.
+- Karena `tailscale serve` meneruskan lewat loopback, daemon tidak bisa membedakan perangkat Anda dari perangkat lain di tailnet. Pastikan tailnet hanya berisi perangkat Anda sendiri, atau batasi lewat ACL Tailscale.
+- Jangan pakai `tailscale funnel` (internet publik) bersama opsi ini.
+- Host dibatasi (anti DNS rebinding). Bawaan: `localhost`, `127.0.0.1`, `::1`, dan `*.ts.net`. Lebih ketat: `--web-allow-host noobee.tailxxxx.ts.net` (env `SHIKIGAMI_WEB_ALLOW_HOST`, pisahkan koma); bila diisi, hanya host itu dan localhost yang diterima.
+- Tidak bisa digabung dengan `--web-allow-nonloopback`.
+
 ## Perbedaan dengan aplikasi desktop
 
 UI-nya sama, dengan penyesuaian ini:

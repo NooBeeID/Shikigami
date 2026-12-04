@@ -114,6 +114,7 @@ type failRec struct {
 // Auth memverifikasi token dan menyimpan sesi cookie di memori.
 type Auth struct {
 	dataDir string
+	noAuth  bool // tanpa token: semua sesi sah
 	now     func() time.Time
 
 	mu       sync.Mutex
@@ -215,6 +216,9 @@ func (a *Auth) pruneLocked(now time.Time) {
 
 // Valid memeriksa id sesi dan memperpanjang masa berlakunya.
 func (a *Auth) Valid(id string) bool {
+	if a.noAuth {
+		return true
+	}
 	if id == "" {
 		return false
 	}

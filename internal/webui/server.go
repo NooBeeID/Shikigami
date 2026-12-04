@@ -49,6 +49,10 @@ type Options struct {
 	Static           fs.FS // UI; nil = yang di-embed
 	Logger           *slog.Logger
 	AllowNonLoopback bool
+	// NoAuth mematikan token: siapa pun yang bisa menjangkau alamat ini langsung masuk.
+	// Hanya untuk loopback di belakang tailscale serve; Host dibatasi (anti DNS rebinding).
+	NoAuth     bool
+	AllowHosts []string // bila diisi, saat NoAuth hanya host ini (dan localhost) yang diterima; kosong = localhost dan *.ts.net
 }
 
 // Server adalah server HTTP untuk UI web.
@@ -70,8 +74,13 @@ func New(opts Options) (*Server, error) {
 			return nil, err
 		}
 	}
-	if _, err := LoadOrCreateToken(opts.DataDir); err != nil {
-		return nil, fmt.Errorf("webui: token: %w", err)
+	if opts.NoAuth && opts.AllowNonLoopback {
+		return nil, errors.New("webui: --web-no-auth tidak boleh digabung dengan --web-allow-nonloopback")
+	}
+	if !opts.NoAuth {
+		if _, err := LoadOrCreateToken(opts.DataDir); err != nil {
+			return nil, fmt.Errorf("webui: token: %w", err)
+		}
 	}
 	lg := opts.Logger
 	if lg == nil {
@@ -81,7 +90,9 @@ func New(opts Options) (*Server, error) {
 	if st == nil {
 		st = EmbeddedUI()
 	}
-	s := &Server{opts: opts, auth: newAuth(opts.DataDir), logger: lg, static: st}
+	a := newAuth(opts.DataDir)
+	a.noAuth = opts.NoAuth
+	s := &Server{opts: opts, auth: a, logger: lg, static: st}
 	s.up = websocket.Upgrader{
 		ReadBufferSize:  16 << 10,
 		WriteBufferSize: 16 << 10,
@@ -113,7 +124,45 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("/api/logout", s.handleLogout)
 	mux.HandleFunc("/ws", s.handleWS)
 	mux.HandleFunc("/", s.handleStatic)
+	if s.opts.NoAuth {
+		return secure(s.hostGuard(mux))
+	}
 	return secure(mux)
+}
+
+// hostGuard menolak Host selain localhost, *.ts.net, atau yang diizinkan eksplisit, agar
+// halaman web lain tidak bisa memakai DNS rebinding untuk menjangkau daemon tanpa token.
+func (s *Server) hostGuard(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !s.hostAllowed(r.Host) {
+			http.Error(w, "host tidak diizinkan", http.StatusForbidden)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+func (s *Server) hostAllowed(hostport string) bool {
+	h := hostport
+	if hh, _, err := net.SplitHostPort(hostport); err == nil {
+		h = hh
+	}
+	h = strings.ToLower(strings.Trim(h, "[]"))
+	switch h {
+	case "localhost", "127.0.0.1", "::1":
+		return true
+	}
+	explicit := false
+	for _, a := range s.opts.AllowHosts {
+		if a = strings.TrimSpace(a); a != "" {
+			explicit = true
+			if strings.EqualFold(a, h) {
+				return true
+			}
+		}
+	}
+	// Tanpa daftar eksplisit, terima nama Tailscale mana pun; dengan daftar, hanya yang tercantum.
+	return !explicit && strings.HasSuffix(h, ".ts.net")
 }
 
 // Run melayani sampai ctx selesai. ready (opsional) menerima alamat yang dipakai.
