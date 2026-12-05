@@ -21,7 +21,24 @@ Status: fase 0–3 di spec, port Windows, dan Remote (SSH) sudah ter-merge (rili
 ### 1. Pasang dan buka
 
 - **Windows**: unduh `Shikigami-<versi>-windows-x64.zip` dari Releases, ekstrak, klik dua kali `install.cmd`, lalu buka **Shikigami** dari Start Menu. Per-pengguna, tanpa admin. Biner belum ditandatangani, jadi SmartScreen bisa memberi peringatan (More info → Run anyway).
-- **macOS** (Apple Silicon): unduh `Shikigami-<versi>-macos-arm64.dmg` dari Releases, buka, seret **Shikigami** ke **Applications**, lalu buka dari Launchpad. Aplikasi belum di-notarize Apple, jadi Gatekeeper bisa menolak saat pertama dibuka: klik kanan → **Open** → **Open**, atau jalankan `xattr -dr com.apple.quarantine /Applications/Shikigami.app`. Checksum ada di berkas `.sha256` di sebelahnya. Build sendiri: `make app` lalu `make install` (pasang ke `/Applications`), atau `make dist-mac VERSION=x.y.z` untuk membuat `.dmg` di `build/release/`.
+- **macOS** (Apple Silicon): unduh `Shikigami-<versi>-macos-arm64.dmg` dari Releases, buka, seret **Shikigami** ke **Applications**, lalu buka dari Launchpad. Aplikasi belum di-notarize Apple, jadi Gatekeeper bisa menolak saat pertama dibuka; lihat [Verifikasi macOS](#verifikasi-macos-gatekeeper). Checksum ada di berkas `.sha256` di sebelahnya. Build sendiri: `make app` lalu `make install` (pasang ke `/Applications`), atau `make dist-mac VERSION=x.y.z` untuk membuat `.dmg` di `build/release/`.
+
+#### Verifikasi macOS (Gatekeeper)
+
+Build rilis ditandatangani ad-hoc dan belum di-notarize, jadi macOS menolak membukanya ("tidak dapat diverifikasi" / "Apple tidak dapat memeriksa..."). Penyebabnya atribut karantina yang ditempel browser saat mengunduh DMG. Pilih salah satu cara, dari yang paling aman:
+
+1. **Open Anyway lewat Pengaturan.** Coba buka aplikasinya sekali, lalu **System Settings → Privacy & Security**, gulir ke bawah, klik **Open Anyway** di samping Shikigami, dan konfirmasi dengan kata sandi/Touch ID. Cukup sekali per versi. Jika tombolnya tidak muncul, Mac kamu dikelola MDM yang melarangnya; minta admin IT.
+2. **Klik kanan → Open → Open** pada `Shikigami.app` di Applications (untuk macOS lama; di macOS 15 ke atas sering tidak lagi cukup, pakai cara 1).
+3. **Skrip pemasangan** untuk pasang/upgrade sekaligus (cek checksum, tutup daemon lama, salin ke Applications, verifikasi codesign):
+
+   ```sh
+   scripts/install-dmg.sh --trust ~/Downloads/Shikigami-<versi>-macos-arm64.dmg
+   ```
+
+   `--trust` menghapus karantina (`xattr -dr com.apple.quarantine /Applications/Shikigami.app`). Tanpa flag itu skrip tetap memasang tapi membiarkan Gatekeeper memeriksa. Pakai `--trust` hanya untuk DMG dari sumber yang kamu percaya.
+4. **Unduh tanpa karantina.** Berkas yang diambil lewat `curl` atau `gh release download` tidak diberi karantina, jadi tidak perlu langkah di atas.
+
+Upgrade cukup memasang versi baru di atas yang lama (tutup aplikasi dulu); data di `~/Library/Application Support/shikigami` tetap ada. Perbaikan permanen adalah menandatangani dengan Developer ID dan notarize (`xcrun notarytool`) di pipeline rilis.
 
 Saat pertama dibuka kamu melihat layar sambutan dengan **Open Workspace** dan **Create New Workspace**.
 
