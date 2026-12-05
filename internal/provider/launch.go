@@ -1,6 +1,7 @@
 package provider
 
 import (
+	"log/slog"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -153,6 +154,17 @@ func (Launcher) Command(s session.SessionSpec) (string, []string, []string) {
 		cmd = preset.Binary
 		if p.ID() == IDShell {
 			args = append([]string(nil), preset.Args...) // argumen login shell bawaan tidak berlaku untuk binary lain
+		}
+		if p.ID() == IDClaude {
+			// Wrapper akun lain (mis. claude-ac) memakai CLAUDE_CONFIG_DIR sendiri; trust folder
+			// di ~/.claude.json tidak berlaku di sana, sehingga dialog "trust folder" muncul lagi.
+			dir := ctx.Env["CLAUDE_CONFIG_DIR"]
+			if dir == "" {
+				dir = configDirFromScript(preset.Binary)
+			}
+			if err := trustClaudeFolderInConfigDir(dir, s.Cwd); err != nil {
+				slog.Warn("preset claude: gagal menandai folder trusted", "dir", dir, "cwd", s.Cwd, "err", err)
+			}
 		}
 		cmd, args = resolveWindowsScript(cmd, args)
 	}

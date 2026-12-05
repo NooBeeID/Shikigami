@@ -4,7 +4,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"regexp"
+	"strings"
 	"sync"
 )
 
@@ -14,14 +17,73 @@ var trustMu sync.Mutex
 // tidak menampilkan dialog "trust this folder" (yang menahan sesi tanpa input user).
 // Field lain di berkas dipertahankan apa adanya; tulis atomik lewat rename.
 func trustClaudeFolder(cwd string) error {
-	if cwd == "" {
-		return nil
-	}
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return err
 	}
-	path := filepath.Join(home, ".claude.json")
+	return trustClaudeFolderAt(filepath.Join(home, ".claude.json"), cwd)
+}
+
+// trustClaudeFolderInConfigDir sama seperti trustClaudeFolder, untuk Claude Code yang
+// dijalankan dengan CLAUDE_CONFIG_DIR sendiri (mis. wrapper akun kantor): berkas
+// konfigurasinya <dir>/.claude.json, bukan ~/.claude.json.
+func trustClaudeFolderInConfigDir(configDir, cwd string) error {
+	if configDir == "" {
+		return nil
+	}
+	if err := os.MkdirAll(configDir, 0o700); err != nil {
+		return err
+	}
+	return trustClaudeFolderAt(filepath.Join(configDir, ".claude.json"), cwd)
+}
+
+// configDirFromScript mencari CLAUDE_CONFIG_DIR yang di-set di skrip wrapper (.cmd/.bat/sh)
+// milik binary preset, mis. `set "CLAUDE_CONFIG_DIR=%USERPROFILE%\.claude-ac"`. Hanya
+// %USERPROFILE%, %HOME%, $HOME, ${HOME}, dan ~ yang diperluas; hasil yang masih memuat
+// variabel lain dianggap tidak diketahui (string kosong).
+func configDirFromScript(bin string) string {
+	full, err := exec.LookPath(bin)
+	if err != nil {
+		return ""
+	}
+	switch strings.ToLower(filepath.Ext(full)) {
+	case ".exe", ".com":
+		return ""
+	}
+	f, err := os.Open(full)
+	if err != nil {
+		return ""
+	}
+	defer f.Close()
+	buf := make([]byte, 16<<10)
+	n, _ := f.Read(buf)
+	m := configDirRe.FindSubmatch(buf[:n])
+	if m == nil {
+		return ""
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return ""
+	}
+	v := strings.TrimSpace(string(m[1]))
+	for _, tok := range []string{"%USERPROFILE%", "%HOME%", "${HOME}", "$HOME"} {
+		v = strings.ReplaceAll(v, tok, home)
+	}
+	if v == "~" || strings.HasPrefix(v, "~/") || strings.HasPrefix(v, "~\\") {
+		v = home + v[1:]
+	}
+	if v == "" || strings.ContainsAny(v, "%$") || !filepath.IsAbs(filepath.FromSlash(v)) {
+		return ""
+	}
+	return filepath.FromSlash(v)
+}
+
+var configDirRe = regexp.MustCompile(`CLAUDE_CONFIG_DIR=["']?([^"'\r\n]+)`)
+
+func trustClaudeFolderAt(path, cwd string) error {
+	if cwd == "" {
+		return nil
+	}
 	trustMu.Lock()
 	defer trustMu.Unlock()
 
