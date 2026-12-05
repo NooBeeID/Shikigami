@@ -1,3 +1,6 @@
+import { isWeb } from '../../lib/ipc';
+import { pickRemoteDirectory } from '../remote/host';
+
 export function errMessage(e: unknown): string {
   let m: string;
   if (e instanceof Error) m = e.message;
@@ -21,10 +24,11 @@ function nativeFn(): { kind: 'bridge' | 'runtime'; fn: Function } | null {
 }
 
 export function hasNativeFolderDialog(): boolean {
-  return nativeFn() !== null;
+  return isWeb || nativeFn() !== null;
 }
 
 export async function pickFolder(): Promise<string | null> {
+  if (isWeb) return pickRemoteDirectory();
   try {
     const n = nativeFn();
     if (!n) return null;

@@ -42,6 +42,8 @@ type Bridge struct {
 	cfgOnce sync.Once
 	cfg     *appconfig.Store
 	cfgErr  error
+
+	hosts hostState
 }
 
 func NewBridge() *Bridge { return &Bridge{} }
@@ -113,6 +115,30 @@ func (b *Bridge) connect() (*ipc.Client, error) {
 	if b.client != nil {
 		return b.client, nil
 	}
+	var (
+		c   *ipc.Client
+		err error
+	)
+	if b.hosts.active != "" {
+		c, err = b.dialRemote()
+	} else {
+		c, err = b.dialLocal()
+	}
+	if err != nil {
+		return nil, err
+	}
+	unsub, err := c.Subscribe("", b.relay)
+	if err != nil {
+		_ = c.Close()
+		return nil, fmt.Errorf("gagal berlangganan event daemon: %w", err)
+	}
+	b.client = c
+	b.unsub = unsub
+	b.watchClient(c)
+	return c, nil
+}
+
+func (b *Bridge) dialLocal() (*ipc.Client, error) {
 	sock, err := paths.SocketPath()
 	if err != nil {
 		return nil, fmt.Errorf("gagal menentukan path socket: %w", err)
@@ -126,13 +152,6 @@ func (b *Bridge) connect() (*ipc.Client, error) {
 			return nil, err
 		}
 	}
-	unsub, err := c.Subscribe("", b.relay)
-	if err != nil {
-		_ = c.Close()
-		return nil, fmt.Errorf("gagal berlangganan event daemon: %w", err)
-	}
-	b.client = c
-	b.unsub = unsub
 	return c, nil
 }
 
@@ -200,6 +219,7 @@ func (b *Bridge) Call(method string, params json.RawMessage) (json.RawMessage, e
 func (b *Bridge) Close() error {
 	b.mu.Lock()
 	defer b.mu.Unlock()
+	b.hosts.gen++ // hentikan loop reconnect
 	if b.unsub != nil {
 		b.unsub()
 		b.unsub = nil
@@ -215,6 +235,12 @@ func (b *Bridge) Close() error {
 // AppPID mengembalikan PID proses app, dipakai frontend sebagai appPid
 // untuk resource.snapshot.
 func (b *Bridge) AppPID() int {
+	b.mu.Lock()
+	remoteActive := b.hosts.active != ""
+	b.mu.Unlock()
+	if remoteActive {
+		return 0 // PID aplikasi ini tidak bermakna bagi daemon di server
+	}
 	return os.Getpid()
 }
 
@@ -227,4 +253,14 @@ func (b *Bridge) SetPageZoom(percent float64) {
 		percent = 300
 	}
 	setNativePageZoom(percent / 100)
+}
+
+// quit menutup aplikasi lewat runtime Wails; no-op bila ctx belum ada.
+func (b *Bridge) quit() {
+	b.ctxMu.RLock()
+	ctx := b.ctx
+	b.ctxMu.RUnlock()
+	if ctx != nil {
+		runtime.Quit(ctx)
+	}
 }

@@ -1,6 +1,8 @@
 import './zoom.css';
 import { readable, type Readable } from 'svelte/store';
 import { onMenuEvent, getAppConfig, setAppConfig } from '../appmenu';
+import { isMac } from '../../lib/platform';
+import { isWeb } from '../../lib/ipc';
 
 const MIN = 50;
 const MAX = 300;
@@ -31,7 +33,13 @@ function clamp(n: number): number {
 function applyZoom(next: number): void {
   percent = clamp(next);
   setStore?.(percent);
-  // Zoom native webview (WKWebView.pageZoom); bukan CSS zoom, agar koordinat konsisten.
+  if (!isMac) {
+    // WebView2 (Chromium modern) memakai CSS zoom terstandar: getBoundingClientRect,
+    // clientX, dan elementFromPoint tetap satu ruang koordinat, jadi aman dipakai.
+    document.documentElement.style.zoom = String(percent / 100);
+    return;
+  }
+  // macOS: zoom native webview (WKWebView.pageZoom); bukan CSS zoom, agar koordinat konsisten.
   try {
     (window as any).go?.main?.Bridge?.SetPageZoom?.(percent);
   } catch {
@@ -57,7 +65,25 @@ function step(action: 'in' | 'out' | 'reset'): void {
 
 onMenuEvent('menu:zoom', (p) => step(p.action));
 
-void getAppConfig()
+// Windows/Linux: akselerator menu Wails untuk "=" tidak andal, jadi tangani di JS.
+// Di browser: zoom dikelola browser (Ctrl +/-), jadi pintasan ini tidak dipasang.
+if (!isMac && !isWeb && typeof window !== 'undefined') {
+  window.addEventListener(
+    'keydown',
+    (e) => {
+      if (!e.ctrlKey || e.altKey || e.metaKey) return;
+      const action =
+        e.key === '=' || e.key === '+' ? 'in' : e.key === '-' || e.key === '_' ? 'out' : e.key === '0' ? 'reset' : null;
+      if (!action) return;
+      e.preventDefault();
+      e.stopPropagation();
+      step(action);
+    },
+    true,
+  );
+}
+
+void (isWeb ? Promise.resolve({ zoom: DEFAULT }) : getAppConfig())
   .then((cfg) => {
     if (persistTimer === undefined && percent === DEFAULT) applyZoom(cfg.zoom);
   })

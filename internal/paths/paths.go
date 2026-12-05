@@ -29,11 +29,11 @@ func DataDir() (string, error) {
 			dir = abs
 		}
 	} else {
-		home, err := os.UserHomeDir()
+		base, err := defaultBaseDir()
 		if err != nil {
-			return "", fmt.Errorf("tidak bisa menentukan direktori home: %w", err)
+			return "", err
 		}
-		dir = filepath.Join(home, "Library", "Application Support", "shikigami")
+		dir = filepath.Join(base, "shikigami")
 	}
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return "", fmt.Errorf("gagal membuat direktori data %s: %w", dir, err)

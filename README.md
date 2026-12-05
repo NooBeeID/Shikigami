@@ -2,7 +2,11 @@
 
 Shikigami (式神) adalah roh pelayan yang dipanggil penyihir; di sini, tiap sesi agent adalah roh yang kamu panggil dan perintah. Go module: `github.com/NooBeeID/shikigami`. Sebelumnya bernama "aiterm" (working title).
 
-Aplikasi desktop macOS untuk menjalankan banyak sesi AI agent (Claude Code, Codex, atau shell biasa) dalam terminal, dikelompokkan per **workspace** yang berisi beberapa project. Dibuat ringan: tanpa Electron, tanpa polling.
+Aplikasi desktop (macOS dan Windows) untuk menjalankan banyak sesi AI agent (Claude Code, Codex, atau shell biasa) dalam terminal, dikelompokkan per **workspace** yang berisi beberapa project. Dibuat ringan: tanpa Electron, tanpa polling. Bisa juga bekerja di server/komputer lain lewat SSH.
+
+![Demo: pindah ke server remote, buka folder server, jalankan sesi, putus dan tersambung ulang](docs/images/remote-demo.gif)
+
+Unduh rilis Windows di [Releases](https://github.com/NooBeeID/Shikigami/releases) (paket zip + `install.cmd`), atau build sendiri (lihat [Build](#build)).
 
 Terdiri dari tiga biner:
 
@@ -10,7 +14,66 @@ Terdiri dari tiga biner:
 - `shikigami`: aplikasi Wails (WKWebView, bukan Chromium) dengan frontend Svelte + xterm.js. Menyalakan daemon otomatis bila belum berjalan.
 - `shikigamictl`: CLI debug untuk daemon.
 
-Status: sembilan tiket pertama (fase 0–3 di spec) sudah ter-merge dan build lulus. Belum ada pengujian dengan agent sungguhan untuk deteksi status dari hooks dan mention antar agent; lihat [Keterbatasan](#keterbatasan-yang-diketahui).
+Status: fase 0–3 di spec, port Windows, dan Remote (SSH) sudah ter-merge (rilis terbaru: v0.2.0). Belum ada pengujian dengan agent sungguhan untuk deteksi status dari hooks dan mention antar agent; lihat [Keterbatasan](#keterbatasan-yang-diketahui).
+
+## Panduan penggunaan
+
+### 1. Pasang dan buka
+
+- **Windows**: unduh `Shikigami-<versi>-windows-x64.zip` dari Releases, ekstrak, klik dua kali `install.cmd`, lalu buka **Shikigami** dari Start Menu. Per-pengguna, tanpa admin. Biner belum ditandatangani, jadi SmartScreen bisa memberi peringatan (More info → Run anyway).
+- **macOS**: `make app` (lihat [Build](#build)), lalu buka `build/bin/shikigami`.
+
+Saat pertama dibuka kamu melihat layar sambutan dengan **Open Workspace** dan **Create New Workspace**.
+
+![Layar sambutan](docs/images/welcome.png)
+
+### 2. Buat workspace dan project
+
+Workspace adalah kelompok project; daftar sesi milik workspace. **Open Workspace** memilih folder yang sudah ada; **Create New Workspace** membuat yang baru. Project tambahan bisa ditambahkan dari panel file (**Open Folder…**). Pohon project muncul di panel kanan (tab **Files**), lengkap dengan tab **Review** dan **Activity**.
+
+![Workspace terbuka dengan pohon file](docs/images/remote-workspace.png)
+
+### 3. Jalankan sesi agent
+
+Klik **+ New Session**, pilih project, lalu provider: **Claude Code**, **Codex**, atau **Shell**. Tiap sesi punya terminal sendiri, dan statusnya (berjalan, menunggu, selesai, idle) tampil di sidebar. Sesi tetap hidup walau window ditutup; buka lagi dan klik sesinya untuk menyambung dengan scrollback.
+
+![Menu New Session](docs/images/new-session.png)
+
+![Sesi shell berjalan](docs/images/remote-session.png)
+
+Pintasan (macOS ⌘, Windows `Ctrl+Shift`): `T` sesi baru, `D` split, `K` command palette, `B` sidebar.
+
+### 4. Bekerja di server lewat SSH (opsional)
+
+Cocok bila disk laptop terbatas: file, Claude, dan agen berjalan di server/komputer rumah, laptop hanya menampilkan.
+
+1. **Di server**: aktifkan `sshd` (Windows: OpenSSH Server), login `claude` sekali di sana, dan daftarkan public key laptop (`ssh-copy-id user@host`). Pastikan `ssh user@host` masuk tanpa password. Beda jaringan atau di balik NAT: pasang [Tailscale](https://tailscale.com) di kedua mesin.
+2. **Di Shikigami**: ⚙ Settings → **Remote (SSH)** → isi nama dan `user@host` (port dan private key opsional) → **Pasang & simpan**. Shikigami mengunggah daemon ke server dan memverifikasinya.
+
+   ![Form tambah server](docs/images/remote-add.png)
+
+   ![Server terpasang](docs/images/remote-installed.png)
+
+3. **Pindah host**: klik chip host di topbar (default **Local**) lalu pilih server.
+
+   ![Pemilih host di topbar](docs/images/host-switcher.png)
+
+4. **Buka folder server**: **Open Workspace** sekarang menampilkan folder milik server. Ketik path atau telusuri, lalu **Pilih folder ini**.
+
+   ![Pemilih folder server](docs/images/remote-folder-picker.png)
+
+5. **Kerja seperti biasa**: sesi, file, dan git semuanya berjalan di server.
+6. **Koneksi putus**: banner muncul, Shikigami menyambung ulang otomatis, workspace dibuka lagi, dan sesi bisa di-attach dengan scrollback utuh. Agen di server tidak berhenti.
+
+   ![Banner saat koneksi putus](docs/images/reconnect-banner.png)
+
+   ![Sesi tersambung kembali](docs/images/reattached.png)
+
+Untuk kembali ke mesin ini, pilih **Local** di chip host. Panduan lengkap, termasuk server Windows, Tailscale, dan batasan: [docs/remote.md](docs/remote.md).
+
+### 5. CLI
+
+`shikigamictl` bisa dipakai tanpa GUI, misalnya `shikigamictl session list` atau `shikigamictl remote add rumah user@host`. Lihat [Daemon dan CLI saja](#daemon-dan-cli-saja).
 
 ## Fitur
 
@@ -22,11 +85,11 @@ Status: sembilan tiket pertama (fase 0–3 di spec) sudah ter-merge dan build lu
 - **Monitor resource**: CPU dan memori total proses Shikigami tampil di bilah atas; klik untuk rincian per proses: daemon, app (termasuk WebKit), dan tiap sesi. Diukur tiap 5 detik, hanya saat jendela terlihat.
 - **Grimoire**: knowledge internal per project, dibangun dari isi project dan tampil sebagai buku dan chapter di item rail Grimoire (icon buku). Bila belum pernah dibangun, panel menampilkan tombol Generate Grimoire; bisa juga lewat `shikigamictl grimoire build`. Knowledge di-inject ke sesi dengan ukuran token terukur, di-refresh inkremental dengan penanda chapter yang usang (stale), dan bisa memakai LLM. Disimpan di data dir Shikigami, bukan di repo project.
 
-Belum ada: penataan project otomatis (fase 5 di spec), Windows, syntax highlighting.
+Belum ada: penataan project otomatis (fase 5 di spec), syntax highlighting.
 
 ## Prasyarat
 
-- macOS (Apple Silicon diuji)
+- macOS (Apple Silicon, belum diuji ulang sejak port Windows) atau Windows 10 1809+/11 (lihat [Windows](#windows))
 - Go (versi sesuai `go.mod`)
 - Node.js dan npm
 - Xcode Command Line Tools (cgo/WebKit untuk `build-app`)
@@ -51,7 +114,42 @@ Hasil ada di `build/bin/` (`shikigamid`, `shikigamictl`, `shikigami`). Target la
 - `make clean`: hapus artefak build
 - `make check`: `go build ./...`
 
-Tidak ada unit test; satu-satunya guard adalah build yang lulus.
+Uji: `go test ./...` (termasuk e2e Remote lewat `ssh` asli) dan `cd frontend && npm run check`.
+
+## Windows
+
+Prasyarat: Go, Node.js, dan WebView2 Runtime (sudah ada di Windows 10/11 terbaru). Sesi terminal memakai ConPTY, jadi butuh Windows 10 versi 1809 atau lebih baru.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\build.ps1     # hasil: build\bin\shikigami.exe, shikigamid.exe, shikigamictl.exe
+build\bin\shikigami.exe
+```
+
+- Shell default: `pwsh`, lalu `powershell`, lalu `%COMSPEC%`.
+- Data: `%LOCALAPPDATA%\shikigami` (override dengan `SHIKIGAMI_DATA_DIR`). Daemon memakai unix socket (AF_UNIX, didukung Windows 10+).
+- Pintasan: macOS memakai ⌘; Windows memakai `Ctrl+Shift` (varian: `Ctrl+Shift+Alt`) agar tidak bentrok dengan Ctrl+B/D/K/T milik terminal. Contoh: `Ctrl+Shift+T` sesi baru, `Ctrl+Shift+D` split, `Ctrl+Shift+K` palette, `Ctrl+Shift+B` sidebar.
+- Menghentikan daemon: `Stop-Process -Name shikigamid`.
+- Target `make`, `make-app.sh`, dan `install.sh` hanya untuk macOS.
+
+## Remote (SSH)
+
+Claude dan agen bisa berjalan di server/komputer lain; Shikigami di laptop menjadi tampilannya, jadi file proyek tidak memakan disk laptop. Otentikasi memakai SSH public key dan tidak ada port yang dibuka. Agen di server tetap berjalan saat koneksi putus.
+
+Settings → **Remote (SSH)** → isi `user@host` → **Pasang & simpan**, lalu pilih host di topbar. Dari CLI: `shikigamictl remote add rumah user@host`. Panduan lengkap (persiapan server, Tailscale untuk beda jaringan, Windows, batasan): [docs/remote.md](docs/remote.md).
+
+## Web UI (browser)
+
+Shikigami juga bisa dibuka dari browser, termasuk di iPad atau HP, tanpa memasang aplikasi: komputer yang menjalankan `shikigamid` menyajikan UI yang sama, diakses lewat Tailscale. Akses setara shell, jadi wajib login dengan token.
+
+```
+shikigamid --web 127.0.0.1:8787
+shikigamictl web token
+tailscale serve --bg 8787        # lalu buka https://<nama-mesin>.<tailnet>.ts.net
+```
+
+![Shikigami di browser, ukuran iPad](docs/images/web-ipad.png)
+
+Panduan lengkap, catatan keamanan, dan batasan: [docs/web.md](docs/web.md).
 
 ## Menjalankan
 
@@ -79,7 +177,7 @@ build/bin/shikigamictl info
 build/bin/shikigamictl help
 ```
 
-Perintah `shikigamictl`: `fs`, `info`, `mention`, `ping`, `provider`, `session`, `status`, `workspace`. Flag `--socket <path>` mengganti socket default. Contoh: `shikigamictl session new`, `shikigamictl session list`, `shikigamictl workspace list`.
+Perintah `shikigamictl`: `fs`, `info`, `mention`, `ping`, `provider`, `remote`, `session`, `status`, `web`, `workspace`. Flag `--socket <path>` mengganti socket default. Contoh: `shikigamictl session new`, `shikigamictl session list`, `shikigamictl workspace list`.
 
 ## Arsitektur
 
@@ -109,6 +207,7 @@ Perintah `shikigamictl`: `fs`, `info`, `mention`, `ping`, `provider`, `session`,
 - `internal/provider`: adapter claude, codex, shell
 - `internal/workspace`: workspace, project, dan konfigurasi
 - `internal/fsx`: file service (tree, baca/tulis, watch)
+- `internal/webui`: server UI web (HTTP, WebSocket, token)
 - `internal/status`: status sesi dan Idle API
 - `internal/mention`: server MCP lokal dan antrean mention
 - `app/`: app Wails dan jembatan ke daemon
@@ -133,7 +232,8 @@ Alur kerja memakai custom command di `.claude/commands/`:
 
 ## Keterbatasan yang diketahui
 
-- Hanya macOS; Windows dan Linux belum.
+- GUI untuk macOS dan Windows; Linux belum (daemon dan CLI sudah jalan di Linux, dipakai sebagai server Remote). Jalur macOS belum dijalankan sejak port Windows dan fitur Remote.
+- Remote (SSH): belum diuji dengan OpenSSH Server Windows asli, `claude`/`codex` sungguhan di server, maupun jaringan berbeda; satu host aktif per jendela. Rincian di [docs/remote.md](docs/remote.md).
 - Belum diuji dengan agent sungguhan: deteksi status dari hooks (skema hooks Claude Code diasumsikan dari dokumentasi) serta antrean dan deteksi idle untuk mention.
 - Mention dari agent lewat MCP hanya tersambung untuk sesi `claude`; provider `codex` dan `shell` belum menerjemahkan konfigurasi MCP.
 - Token MCP terikat ke sesi pada request pertama, bukan saat peluncuran.

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { isMac } from '../../lib/platform';
   import { Terminal } from '@xterm/xterm';
   import { FitAddon } from '@xterm/addon-fit';
   import '@xterm/xterm/css/xterm.css';
@@ -15,6 +16,7 @@
   import { currentTerminalFontSize, registerTerminalInstance } from './font-scale';
   import { registerTerminalPaste } from './paste';
   import { registerTerminalLinks } from './links';
+  import { applyStickyMods } from '../../lib/mobile';
 
   let { sessionId, scrollback = 2000, visible = true, fontSize, onTitle }:
     { sessionId: string; scrollback?: number; visible?: boolean; fontSize?: number; onTitle?: (t: string) => void } = $props();
@@ -36,11 +38,27 @@
     const term = new Terminal({
       theme: { background: '#1e1e1e', foreground: '#d4d4d4', cursor: '#d4d4d4' },
       cursorBlink: true,
-      fontFamily: 'Menlo, Monaco, "Courier New", monospace',
+      fontFamily: 'Menlo, Monaco, "Cascadia Mono", Consolas, "Courier New", monospace',
       fontSize: fontSize ?? currentTerminalFontSize(),
       scrollback,
       allowProposedApi: false,
     });
+    if (!isMac) {
+      // Gaya Windows Terminal: Ctrl+C menyalin bila ada seleksi (kalau tidak, SIGINT),
+      // Ctrl+Shift+C selalu menyalin, Ctrl+V / Ctrl+Shift+V menempel lewat event paste browser.
+      term.attachCustomKeyEventHandler((e) => {
+        if (e.type !== 'keydown' || !e.ctrlKey || e.altKey || e.metaKey) return true;
+        const k = e.key.toLowerCase();
+        if (k === 'c' && (e.shiftKey || term.hasSelection())) {
+          const sel = term.getSelection();
+          if (sel) void navigator.clipboard.writeText(sel).catch(() => {});
+          e.preventDefault();
+          return false;
+        }
+        if (k === 'v') return false; // biarkan browser memicu paste; xterm yang menanganinya
+        return true;
+      });
+    }
     const fit = new FitAddon();
     term.loadAddon(fit);
     let opened = false;
@@ -125,6 +143,11 @@
       try {
         const res = await attachSession(id);
         if (disposed) return;
+        // Putar ulang scrollback pada ukuran PTY asal (ConPTY memakai posisi kursor
+        // absolut), lalu fit ke ukuran panel; resize menyusun ulang tampilan.
+        if (res.cols && res.rows && opened) {
+          try { term.resize(res.cols, res.rows); } catch { /* abaikan */ }
+        }
         emit(res.scrollback, true);
         attachOffset = res.offset;
         for (const ev of pending) {
@@ -152,7 +175,7 @@
 
     term.onData((d) => {
       if (ended || replaying > 0) return;
-      writeSession(id, d).catch(() => {});
+      writeSession(id, applyStickyMods(d)).catch(() => {});
     });
 
     applyVisible = (v) => {

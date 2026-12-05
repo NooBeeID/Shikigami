@@ -6,9 +6,9 @@ import (
 	"os"
 	"sort"
 	"sync"
-	"syscall"
 	"time"
 
+	"github.com/NooBeeID/shikigami/internal/platform"
 	"github.com/NooBeeID/shikigami/internal/session/pty"
 )
 
@@ -275,7 +275,10 @@ func (m *Manager) Attach(id string) (AttachResult, error) {
 		return AttachResult{}, err
 	}
 	data, off := e.sb.Snapshot()
-	return AttachResult{Session: snapshotSession(e), Scrollback: data, Offset: off}, nil
+	e.mu.Lock()
+	size := e.size
+	e.mu.Unlock()
+	return AttachResult{Session: snapshotSession(e), Scrollback: data, Offset: off, Cols: size.Cols, Rows: size.Rows}, nil
 }
 
 // Write menulis data ke input sesi.
@@ -341,8 +344,7 @@ func (m *Manager) Kill(id string) error {
 			timer.Stop()
 		case <-timer.C:
 			if pp, ok := e.p.(pidder); ok && pp.Pid() > 0 {
-				_ = syscall.Kill(-pp.Pid(), syscall.SIGKILL)
-				_ = syscall.Kill(pp.Pid(), syscall.SIGKILL)
+				platform.KillTree(pp.Pid())
 			} else {
 				_ = e.p.Close()
 			}

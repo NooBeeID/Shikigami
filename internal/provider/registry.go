@@ -2,9 +2,10 @@ package provider
 
 import (
 	"io"
-	"os"
 	"sort"
 	"sync"
+
+	"github.com/NooBeeID/shikigami/internal/platform"
 )
 
 var (
@@ -77,10 +78,7 @@ func Default() Provider {
 type fallbackProvider struct{}
 
 func fallbackShell() string {
-	if s := os.Getenv("SHELL"); s != "" {
-		return s
-	}
-	return "/bin/zsh"
+	return platform.DefaultShell()
 }
 
 func (fallbackProvider) ID() string                 { return IDShell }
@@ -88,7 +86,7 @@ func (fallbackProvider) Name() string               { return "Shell" }
 func (fallbackProvider) Capabilities() Capabilities { return Capabilities{} }
 
 func (fallbackProvider) Command(ctx *LaunchContext) (string, []string, []string) {
-	args := []string{"-l"}
+	args := platform.ShellArgs()
 	if ctx != nil {
 		args = append(args, ctx.Args...)
 	}

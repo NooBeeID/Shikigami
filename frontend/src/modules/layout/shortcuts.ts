@@ -1,5 +1,6 @@
 import { get } from 'svelte/store';
 import { call } from '../../lib/ipc';
+import { isMac, matchMod } from '../../lib/platform';
 import { layout, type LayoutStore } from '../../lib/stores/layout';
 import { sessions, createSession } from '../../lib/stores/sessions';
 import { activeWorkspace } from '../../lib/stores/workspaces';
@@ -68,7 +69,9 @@ export async function splitFocused(dir: 'h' | 'v', store: LayoutStore = layout):
 
 export function installLayoutShortcuts(store: LayoutStore = layout): () => void {
   function onKeyDown(e: KeyboardEvent) {
-    if (!(e.metaKey && !e.ctrlKey && !e.altKey && e.code === 'KeyD')) return;
+    const horizontal = matchMod(e, 'KeyD');
+    const vertical = matchMod(e, 'KeyD', isMac ? 'shift' : 'alt');
+    if (!horizontal && !vertical) return;
     const t = e.target as HTMLElement | null;
     if (
       t &&
@@ -79,7 +82,7 @@ export function installLayoutShortcuts(store: LayoutStore = layout): () => void 
     e.preventDefault();
     e.stopPropagation();
     if (e.repeat) return;
-    void splitFocused(e.shiftKey ? 'v' : 'h', store);
+    void splitFocused(vertical ? 'v' : 'h', store);
   }
   window.addEventListener('keydown', onKeyDown, true);
   return () => window.removeEventListener('keydown', onKeyDown, true);

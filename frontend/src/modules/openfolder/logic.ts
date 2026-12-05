@@ -10,6 +10,7 @@ import { layout } from '../../lib/stores/layout';
 import { activeTab, findLeaf } from '../layout/model';
 import { pasteToSession, formatDroppedPaths } from '../terminal/paste';
 import { showToast } from './toast-store';
+import { remoteActive } from '../remote/host';
 
 export function basename(path: string): string {
   let p = path ?? '';
@@ -133,6 +134,11 @@ function terminalSessionAt(x: unknown, y: unknown): string | null {
 }
 
 export async function handleDropped(p: { paths: string[]; all?: string[]; x?: number; y?: number }): Promise<void> {
+  if (remoteActive()) {
+    // Path lokal tidak ada di server; jangan tambahkan/ketik path yang menyesatkan.
+    showToast('Drag & drop file lokal tidak tersedia saat bekerja di server remote', 'error');
+    return;
+  }
   // Jatuh di atas pane terminal: ketik path-nya ke terminal (gambar/file untuk Claude Code).
   const all = p?.all ?? [];
   if (all.length > 0) {

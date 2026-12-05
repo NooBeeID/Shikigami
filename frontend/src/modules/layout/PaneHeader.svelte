@@ -11,6 +11,7 @@
   import { sessions } from '../../lib/stores/sessions';
   import { dirtyTabs } from '../files';
   import { confirmCloseTabs } from '../files/confirmClose';
+  import { isMobile } from '../../lib/mobile';
 
   interface Props {
     pane: Leaf;
@@ -201,7 +202,7 @@
   });
 
   function onTabDown(e: PointerEvent, t: Tab) {
-    if (e.button !== 0 || editing) return;
+    if ($isMobile || e.button !== 0 || editing) return;
     if ((e.target as HTMLElement).closest('button, input')) return;
     e.stopPropagation();
     startTabDrag(e, pane.id, t.id, t.title, store);
@@ -214,7 +215,7 @@
   }
 
   function onHeaderDown(e: PointerEvent) {
-    if (e.button !== 0 || editing) return;
+    if ($isMobile || e.button !== 0 || editing) return;
     if ((e.target as HTMLElement).closest('button, input, .pane-menu, [role=tab]')) return;
     startPaneDrag(e, pane.id, active.title, store);
   }

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { parseMarkdown, type Block, type Inline } from './markdown';
   import LinkedText from '../../terminal/LinkedText.svelte';
+  import { openURL } from '../../../lib/native';
 
   // workspaceId: kalau diisi, teks biasa dibuat link URL/path (seperti di thread).
   // compact: untuk bubble chat — tanpa tinggi penuh/scroll/padding pane.
@@ -8,11 +9,8 @@
   const blocks = $derived(parseMarkdown(source));
 
   function openExternal(e: MouseEvent, href: string) {
-    const open = (window as any).runtime?.BrowserOpenURL;
-    if (typeof open === 'function') {
-      e.preventDefault();
-      open(href);
-    }
+    e.preventDefault();
+    openURL(href);
   }
 </script>
 

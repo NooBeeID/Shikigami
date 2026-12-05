@@ -9,7 +9,9 @@
 
   // Buang ikon/spinner di awal judul (mis. "✳ ", braille) agar nama stabil.
   function onTitle(raw: string) {
-    const t = raw.replace(/^[^\p{L}\p{N}]+/u, '').trim();
+    let t = raw.replace(/^[^\p{L}\p{N}]+/u, '').trim();
+    // Windows: shell memakai path exe sebagai judul; tampilkan namanya saja (powershell, cmd).
+    if (/[\\/]/.test(t) && /\.exe$/i.test(t)) t = t.replace(/^.*[\\/]/, '').replace(/\.exe$/i, '');
     if (t) layout.renameTab(paneId, pane.id, t);
   }
 

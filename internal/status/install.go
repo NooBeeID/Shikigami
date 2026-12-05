@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"time"
@@ -50,7 +51,11 @@ func shellQuote(s string) string {
 // shikigamictlPath mencari biner shikigamictl: sebelah executable, lalu PATH, lalu nama polos.
 func shikigamictlPath() string {
 	if exe, err := os.Executable(); err == nil {
-		p := filepath.Join(filepath.Dir(exe), "shikigamictl")
+		name := "shikigamictl"
+		if runtime.GOOS == "windows" {
+			name += ".exe"
+		}
+		p := filepath.Join(filepath.Dir(exe), name)
 		if st, err := os.Stat(p); err == nil && !st.IsDir() {
 			return p
 		}

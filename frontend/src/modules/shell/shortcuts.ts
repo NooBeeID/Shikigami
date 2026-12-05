@@ -1,4 +1,5 @@
 import { onMenuEvent } from '../appmenu';
+import { isMac, matchMod } from '../../lib/platform';
 import { get } from 'svelte/store';
 import { toggleLeft, toggleRight } from '../../lib/stores/shell';
 import { activeProjectId } from '../../lib/stores';
@@ -29,18 +30,22 @@ export function installShellShortcuts(): () => void {
   const offRight = onMenuEvent('menu:toggle-sidebar-right', () => fire('right'));
 
   const onKey = (e: KeyboardEvent) => {
-    if (!e.metaKey || e.code !== 'KeyB' || e.shiftKey || e.ctrlKey) return;
+    const left = matchMod(e, 'KeyB');
+    const right = matchMod(e, 'KeyB', 'alt');
+    if (!left && !right) return;
     if (isBlockedTarget(e.target)) return;
     e.preventDefault();
     e.stopPropagation();
-    fire(e.altKey ? 'right' : 'left');
+    fire(right ? 'right' : 'left');
   };
   window.addEventListener('keydown', onKey, true);
 
-  // ⌘T = popup pilihan sesi (shell/claude/codex), ⇧⌘T = sesi shell baru langsung (project aktif).
+  // ⌘T (Windows: Ctrl+Shift+T) = popup pilihan sesi; ⇧⌘T (Ctrl+Shift+Alt+T) = sesi shell baru langsung.
   let newInflight = false;
   const onNewSession = (e: KeyboardEvent) => {
-    if (!e.metaKey || e.code !== 'KeyT' || e.ctrlKey || e.altKey) return;
+    const picker = matchMod(e, 'KeyT');
+    const direct = matchMod(e, 'KeyT', isMac ? 'shift' : 'alt');
+    if (!picker && !direct) return;
     if (isBlockedTarget(e.target)) return;
     e.preventDefault();
     e.stopPropagation();
@@ -50,7 +55,7 @@ export function installShellShortcuts(): () => void {
       openFolder();
       return;
     }
-    if (!e.shiftKey) {
+    if (picker) {
       openNewSessionPicker();
       return;
     }

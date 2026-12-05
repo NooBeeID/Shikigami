@@ -46,6 +46,11 @@ for n in "${BINARIES[@]}"; do
   install -m 755 "$BIN_DIR/$n" "$STAGE/Contents/MacOS/$n"
 done
 
+# Biner server untuk fitur Remote (SSH); dipakai saat memasang daemon di server.
+if [ -d build/remote ]; then
+  cp -R build/remote "$STAGE/Contents/Resources/remote"
+fi
+
 cat > "$STAGE/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

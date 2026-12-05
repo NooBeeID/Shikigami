@@ -60,6 +60,16 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return 1
 	}
 
+	if cmd.NoDaemon {
+		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+		defer stop()
+		if err := cmd.Run(ctx, nil, rest[1:]); err != nil {
+			fmt.Fprintf(stderr, "shikigamictl: %v\n", err)
+			return 1
+		}
+		return 0
+	}
+
 	sock := *socket
 	if sock == "" {
 		p, err := paths.SocketPath()

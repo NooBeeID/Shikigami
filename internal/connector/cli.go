@@ -34,12 +34,9 @@ func lookPath(name string) (string, bool) {
 		if dir == "" {
 			continue
 		}
-		p := filepath.Join(dir, name)
-		info, err := os.Stat(p)
-		if err != nil || info.IsDir() || info.Mode()&0o111 == 0 {
-			continue
+		if p, ok := executableIn(dir, name); ok {
+			return p, true
 		}
-		return p, true
 	}
 	return "", false
 }

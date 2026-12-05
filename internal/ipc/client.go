@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"strconv"
 	"strings"
@@ -19,9 +20,9 @@ type subscription struct {
 	fn     func(string, json.RawMessage)
 }
 
-// Client adalah klien JSON-RPC lewat unix socket.
+// Client adalah klien JSON-RPC lewat unix socket (atau transport lain, mis. SSH).
 type Client struct {
-	nc      net.Conn
+	nc      io.ReadWriteCloser
 	writeMu sync.Mutex
 	nextID  int64
 
@@ -43,8 +44,14 @@ func Dial(socketPath string) (*Client, error) {
 	if err != nil {
 		return nil, fmt.Errorf("daemon tidak berjalan di %s: %w", socketPath, err)
 	}
+	return NewClient(nc), nil
+}
+
+// NewClient membungkus koneksi dua arah apa pun (mis. stdio proses ssh) menjadi
+// Client. Client mengambil alih rwc dan menutupnya saat Close/putus.
+func NewClient(rwc io.ReadWriteCloser) *Client {
 	c := &Client{
-		nc:      nc,
+		nc:      rwc,
 		pending: map[int64]chan *message{},
 		subs:    map[uint64]*subscription{},
 		signal:  make(chan struct{}, 1),
@@ -52,7 +59,7 @@ func Dial(socketPath string) (*Client, error) {
 	}
 	go c.readLoop()
 	go c.dispatchLoop()
-	return c, nil
+	return c
 }
 
 func (c *Client) readLoop() {
@@ -250,3 +257,6 @@ func (c *Client) Close() error {
 	c.fail(errClosed)
 	return nil
 }
+
+// Done ditutup saat koneksi putus atau Client ditutup.
+func (c *Client) Done() <-chan struct{} { return c.done }

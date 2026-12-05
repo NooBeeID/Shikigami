@@ -1,0 +1,114 @@
+/* Tata letak mobile (UI web, html.mobile). Dimuat sekali; semua aturan di bawah html.mobile. */
+
+html.mobile {
+  --topbar-h: 48px;
+  --mnav-h: 56px;
+  -webkit-text-size-adjust: 100%;
+  overscroll-behavior: none;
+}
+
+/* Ikuti visual viewport agar keyboard virtual tidak menutupi terminal dan bar tombol. */
+html.mobile body { position: fixed; inset: 0; overflow: hidden; touch-action: manipulation; }
+html.mobile #app {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: var(--vvt, 0px);
+  height: var(--vvh, 100dvh);
+}
+
+/* Aman untuk poni dan indikator beranda. */
+html.mobile .shell-frame {
+  grid-template-rows: calc(var(--topbar-h) + env(safe-area-inset-top, 0px)) minmax(0, 1fr) auto;
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+html.mobile .topbar-slot { padding-top: env(safe-area-inset-top, 0px); background: var(--bg-elev); }
+
+/* Satu panel penuh pada satu waktu. Panel lain tetap terpasang (terminal tidak boleh
+   berubah ukuran), hanya disembunyikan. */
+html.mobile .body { display: block; position: relative; }
+html.mobile .rail-slot { display: none; }
+html.mobile .side,
+html.mobile .center { position: absolute; inset: 0; border: 0; width: auto; }
+html.mobile .side > .resizer { display: none; }
+html.mobile .shell-frame:not([data-view='left']) .side.left,
+html.mobile .shell-frame:not([data-view='center']) .center,
+html.mobile .shell-frame:not([data-view='right']) .side.right { visibility: hidden; pointer-events: none; }
+html.mobile .center { grid-template-rows: auto minmax(0, 1fr) auto; }
+
+/* Topbar ringkas: tab workspace yang bisa digeser + pengaturan. */
+html.mobile .topbar { padding-right: 4px; }
+html.mobile .topbar .zone.center,
+html.mobile .topbar .brand { display: none; }
+html.mobile .topbar .zone.left { flex: 1 1 0; max-width: none; min-width: 0; overflow: hidden; }
+html.mobile .topbar .zone.right { gap: 2px; }
+html.mobile .topbar .zone.right > :not(:last-child) { display: none; }
+html.mobile .tabs-wrap { min-width: 0; }
+html.mobile .tabs { overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+html.mobile .tabs::-webkit-scrollbar { display: none; }
+
+/* Header pane: tab bisa digeser; tanpa split/maksimalkan/drag di layar kecil. */
+html.mobile .pane-header { height: 44px; touch-action: pan-x; cursor: default; gap: 6px; }
+html.mobile .pane-header .num,
+html.mobile .pane-header .chip,
+html.mobile .pane-header .badge,
+html.mobile .pane-header .hbtn[aria-label='Bagi kanan'],
+html.mobile .pane-header .hbtn[aria-label='Bagi bawah'],
+html.mobile .pane-header .hbtn[aria-label='Maksimalkan'],
+html.mobile .pane-header .hbtn[aria-label='Pulihkan'] { display: none; }
+html.mobile .pane-header .tabs { overflow-x: auto; scrollbar-width: none; }
+html.mobile .pane-header .tabs::-webkit-scrollbar { display: none; }
+html.mobile .pane-header .tab { min-height: 38px; }
+html.mobile .pane-header .hbtn,
+html.mobile .pane-header .tbtn { min-width: 40px; min-height: 40px; display: inline-grid; place-items: center; }
+
+/* Terminal: gulir vertikal dengan sentuhan, tanpa zoom cubit. */
+html.mobile .xterm { touch-action: pan-y; }
+html.mobile .xterm .xterm-viewport { -webkit-overflow-scrolling: touch; }
+
+/* Mencegah iOS memperbesar halaman saat input difokuskan (font < 16px memicunya). */
+html.mobile input:not([type='checkbox']):not([type='radio']),
+html.mobile textarea,
+html.mobile select { font-size: 16px; min-height: 40px; }
+html.mobile .xterm-helper-textarea { font-size: 16px; }
+
+/* Target sentuh yang nyaman pada daftar dan tab panel. */
+html.mobile .right-panel .tabbar button { min-height: 44px; }
+html.mobile button { min-height: 36px; }
+
+/* Dialog (pengaturan, pemilih folder, dll.) memenuhi layar. */
+html.mobile .backdrop { align-items: stretch; justify-content: stretch; }
+html.mobile .backdrop > .dialog {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  border: 0;
+  border-radius: 0;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+html.mobile .backdrop > .dialog > header { min-height: 52px; padding: 0 8px 0 16px; }
+html.mobile .backdrop > .dialog .close { min-width: 44px; min-height: 44px; font-size: 26px; }
+
+/* Banner dan toast di atas navigasi bawah. */
+html.mobile .toast-host { bottom: calc(var(--mnav-h) + 12px + env(safe-area-inset-bottom, 0px)); right: 8px; left: 8px; }
+html.mobile .banner { bottom: calc(var(--mnav-h) + 12px + env(safe-area-inset-bottom, 0px)); max-width: calc(100vw - 16px); flex-wrap: wrap; }
+
+/* Pemilih folder server: daftar mengisi tinggi, tombol aksi menempel di bawah. */
+html.mobile .picker { flex: 1 1 auto; height: 100%; min-height: 0; padding: 12px 12px calc(12px + env(safe-area-inset-bottom, 0px)); }
+html.mobile .picker .bar .nav { width: 44px; height: 44px; font-size: 18px; }
+html.mobile .picker .list { flex: 1 1 0; height: auto; min-height: 0; }
+html.mobile .picker .row { min-height: 52px; align-items: center; padding: 0 14px; font-size: 16px; border-bottom: 1px solid var(--border); }
+html.mobile .picker .actions { flex-wrap: wrap; }
+html.mobile .picker .actions .sel { flex: 1 1 100%; }
+html.mobile .picker .actions button { flex: 1 1 0; min-height: 48px; font-size: 16px; }
+
+/* Mode fokus saat keyboard virtual terbuka: bar atas, tab, header pane, dan navigasi
+   disembunyikan agar terminal (dan sesi Claude) mendapat baris sebanyak mungkin. */
+html.mobile.kbd .shell-frame { grid-template-rows: 0 minmax(0, 1fr) 0; }
+html.mobile.kbd .topbar-slot { height: 0; min-height: 0; padding: 0; overflow: hidden; border: 0; }
+html.mobile.kbd .mnav { display: none; }
+html.mobile.kbd .center > :first-child,
+html.mobile.kbd .pane-header { height: 0; min-height: 0; padding: 0; border: 0; overflow: hidden; }

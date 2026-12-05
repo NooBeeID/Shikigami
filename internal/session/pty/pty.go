@@ -1,4 +1,4 @@
-// Paket pty menyediakan pembungkus PTY tipis untuk Unix. Paket ini tidak
+// Paket pty menyediakan pembungkus PTY tipis (creack/pty di Unix, ConPTY di Windows). Paket ini tidak
 // menjalankan goroutine; pembacaan dilakukan oleh pemanggil.
 package pty
 
