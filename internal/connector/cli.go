@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/NooBeeID/shikigami/internal/platform"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -67,6 +68,7 @@ func runCLI(ctx context.Context, timeout time.Duration, combine bool, name strin
 		return "", fmt.Errorf("%w: %s", ErrCLIMissing, name)
 	}
 	cmd := exec.CommandContext(ctx, bin, args...)
+	platform.HideWindow(cmd)
 	cmd.Env = append(os.Environ(), "PATH="+loginenv.Path())
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
