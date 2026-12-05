@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/NooBeeID/shikigami/internal/platform"
 	"log/slog"
 	"os"
 	"os/exec"
@@ -460,6 +461,7 @@ func summarizeRunClaude(ctx context.Context, projectPath, prompt string) (string
 		model = v
 	}
 	cmd := exec.CommandContext(ctx, bin, "-p", "--output-format", "text", "--model", model, "--tools", "")
+	platform.HideWindow(cmd)
 	cmd.Env = os.Environ()
 	cmd.Dir = projectPath
 	cmd.Stdin = strings.NewReader(prompt)

@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/NooBeeID/shikigami/internal/platform"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -81,6 +82,7 @@ func worktreeGit() (string, error) {
 // Galat membungkus galat asli (mis. *exec.ExitError) dan menyertakan stderr.
 func worktreeRun(ctx context.Context, gitBin, dir string, args ...string) (string, error) {
 	cmd := exec.CommandContext(ctx, gitBin, append([]string{"-C", dir}, args...)...)
+	platform.HideWindow(cmd)
 	cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0", "LC_ALL=C")
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
