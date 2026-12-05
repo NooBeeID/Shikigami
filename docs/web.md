@@ -65,6 +65,8 @@ Di layar sempit (lebar <= 768 px, atau HP landscape) UI otomatis berganti ke tat
 - **Navigasi bawah**: Sesi, Terminal, File, dan Lainnya (Lark, Thread, Grimoire, Dashboard, Pengaturan).
 - **Bar tombol terminal**: Esc, Tab, Ctrl (tempel sekali, lalu ketik huruf), panah (tahan untuk mengulang), `| ~ / -`, `^C`, dan Tempel. Tombol paling kiri menyembunyikan keyboard.
 - **Keyboard virtual**: tinggi aplikasi mengikuti visual viewport, jadi terminal dan bar tombol tidak tertutup keyboard.
+- **Mode fokus saat mengetik**: begitu keyboard terbuka, bar atas, tab, dan navigasi bawah disembunyikan supaya terminal (dan sesi Claude) mendapat baris sebanyak mungkin. Tutup keyboard (tombol "Tutup" yang besar di kiri bar tombol) untuk menampilkannya lagi.
+- **Zoom terminal**: tombol **A−** / **A+** di bar tombol, atau cubit dua jari di atas terminal. Ukurannya diingat per browser (50%–180%). Perkecil font untuk melihat lebih banyak baris dan kolom. Tombol **80** memilih font terbesar yang masih memuat 80 kolom, cocok untuk Claude dan TUI lain yang dirancang untuk 80 kolom (di portrait HP hasilnya kecil; landscape jauh lebih lega).
 - **Satu pane terlihat**: pane yang fokus. Split dan drag pane dimatikan di layar kecil.
 - **Dialog penuh layar**, input 16 px (iOS tidak memperbesar halaman), dan area aman untuk poni dan indikator beranda.
 - **Pasang sebagai aplikasi**: di Safari pilih Bagikan, lalu Tambah ke Layar Utama. Di Chrome Android pilih Instal aplikasi. Berjalan tanpa bar alamat.

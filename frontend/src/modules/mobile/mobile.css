@@ -104,3 +104,11 @@ html.mobile .picker .row { min-height: 52px; align-items: center; padding: 0 14p
 html.mobile .picker .actions { flex-wrap: wrap; }
 html.mobile .picker .actions .sel { flex: 1 1 100%; }
 html.mobile .picker .actions button { flex: 1 1 0; min-height: 48px; font-size: 16px; }
+
+/* Mode fokus saat keyboard virtual terbuka: bar atas, tab, header pane, dan navigasi
+   disembunyikan agar terminal (dan sesi Claude) mendapat baris sebanyak mungkin. */
+html.mobile.kbd .shell-frame { grid-template-rows: 0 minmax(0, 1fr) 0; }
+html.mobile.kbd .topbar-slot { height: 0; min-height: 0; padding: 0; overflow: hidden; border: 0; }
+html.mobile.kbd .mnav { display: none; }
+html.mobile.kbd .center > :first-child,
+html.mobile.kbd .pane-header { height: 0; min-height: 0; padding: 0; border: 0; overflow: hidden; }
