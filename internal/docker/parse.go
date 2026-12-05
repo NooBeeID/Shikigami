@@ -196,7 +196,15 @@ func parseInspect(b []byte) (*Detail, error) {
 			det.Ports = append(det.Ports, PortMapping{Container: k})
 			continue
 		}
+		// Docker melaporkan satu publish sebagai dua binding (0.0.0.0 dan ::); tampilkan sekali.
+		seenWildcard := map[string]bool{}
 		for _, bd := range binds {
+			if bd.HostIp == "" || bd.HostIp == "0.0.0.0" || bd.HostIp == "::" {
+				if seenWildcard[bd.HostPort] {
+					continue
+				}
+				seenWildcard[bd.HostPort] = true
+			}
 			det.Ports = append(det.Ports, PortMapping{Container: k, HostIP: bd.HostIp, HostPort: bd.HostPort})
 		}
 	}

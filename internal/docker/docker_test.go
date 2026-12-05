@@ -442,3 +442,15 @@ func TestLogsConcurrentCallbacksKeepAllLines(t *testing.T) {
 		t.Fatalf("len=%d err=%v", len(l), err)
 	}
 }
+
+func TestParseInspectDedupeWildcardPorts(t *testing.T) {
+	in := `[{"Id":"x","Name":"/web","State":{"Status":"running"},"Config":{"Image":"nginx"},
+"NetworkSettings":{"Ports":{"80/tcp":[{"HostIp":"0.0.0.0","HostPort":"8080"},{"HostIp":"::","HostPort":"8080"},{"HostIp":"127.0.0.1","HostPort":"9090"}]}}}]`
+	d, err := parseInspect([]byte(in))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(d.Ports) != 2 || d.Ports[0].HostPort != "8080" || d.Ports[1].HostIP != "127.0.0.1" {
+		t.Fatalf("ports: %+v", d.Ports)
+	}
+}
