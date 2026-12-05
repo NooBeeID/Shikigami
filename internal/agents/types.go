@@ -23,7 +23,10 @@ type Agent struct {
 	CategoryID string `json:"categoryId"`
 	ProviderID string `json:"providerId"`
 	Model      string `json:"model"`
-	IsDefault  bool   `json:"isDefault"`
+	// PresetID adalah launch preset yang dipakai saat agent diluncurkan di thread
+	// (mis. "Claude kantor"); kosong = binary dan akun bawaan provider.
+	PresetID  string `json:"presetId,omitempty"`
+	IsDefault bool   `json:"isDefault"`
 }
 
 // fileState adalah isi agents.json.
@@ -51,6 +54,10 @@ func (g *guardError) Unwrap() error { return g.err }
 type ProviderLookup interface {
 	Get(id string) (provider.Provider, bool)
 }
+
+// PresetLookup mencari launch preset: mengembalikan ID provider dasarnya. Dipasang
+// oleh daemon (nil = fitur preset tidak tersedia, presetId ditolak).
+var PresetLookup func(id string) (providerID string, ok bool)
 
 type globalLookup struct{}
 

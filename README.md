@@ -81,6 +81,11 @@ Untuk kembali ke mesin ini, pilih **Local** di chip host. Panduan lengkap, terma
 - **Sesi terminal**: banyak terminal per workspace (xterm.js), tiap sesi punya project (working directory) dan provider sendiri: `claude`, `codex`, atau `shell`. Scrollback 256 KiB per sesi dikirim ulang saat UI tersambung kembali.
 - **Baca dan tulis file**: tree project (dimuat per folder), tab viewer, dan editor teks polos dengan simpan Cmd+S. `.txt` dan `.md` tampil dengan markdown view; jenis lain sebagai teks. File biner ditolak. Ada peringatan bila file berubah di disk saat tab terbuka.
 - **Launch Preset**: perintah sendiri untuk menjalankan Claude/Codex/shell, mis. preset "Claude Kantor" = `claude-ac --dangerously-skip-permissions`. Atur di Settings > Launch Preset (nama, jenis dasar, perintah, env), atau lewat `shikigamictl preset list|add|rm`. Preset muncul di popup Sesi baru dan bisa dibuka langsung dengan ⌥⌘1–9 (Windows: Ctrl+Shift+Alt+1–9) sesuai urutannya. Jenis dasar menentukan integrasi (status, MCP, hooks), dan flag izin bawaan Claude/Codex tetap otomatis ditambahkan.
+
+  **Preset untuk agent thread:** di Settings > Agent, tiap agent punya kolom **Preset peluncuran** (hanya preset berjenis dasar sama dengan provider agent yang bisa dipilih). Master dan peserta thread yang memakai agent itu diluncurkan lewat preset tersebut, jadi bisa memakai akun/binary lain (mis. Claude kantor via `CLAUDE_CONFIG_DIR`), termasuk saat dihidupkan ulang setelah daemon restart. Kosong = `claude` bawaan seperti sebelumnya.
+
+  ![Form agent dengan preset](docs/images/agent-preset-form.png)
+  ![Daftar agent menampilkan preset](docs/images/agent-preset-list.png)
 - **Status sesi**: berjalan / menunggu / selesai / idle, berbasis event hooks provider (bukan polling), dengan notifikasi di UI.
 - **Mention antar sesi**: dari user lewat UI (`@nama-sesi`, kirim dengan Cmd/Ctrl+Enter), dan dari agent lewat server MCP lokal (`list_sessions`, `send_message`, `read_output`). Pesan masuk antrean dan dikirim saat sesi target idle. Mode pengiriman dari agent: `auto`, `confirm_agent` (default), `user_only`.
 - **Monitor resource**: CPU dan memori total proses Shikigami tampil di bilah atas; klik untuk rincian per proses: daemon, app (termasuk WebKit), dan tiap sesi. Diukur tiap 5 detik, hanya saat jendela terlihat.

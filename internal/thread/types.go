@@ -79,6 +79,7 @@ type Participant struct {
 	Category   string `json:"category,omitempty"` // id kategori
 	ProviderID string `json:"providerId,omitempty"`
 	Model      string `json:"model,omitempty"`
+	PresetID   string `json:"presetId,omitempty"` // launch preset agent saat spawn (dipakai lagi saat pemulihan)
 }
 
 // ThreadMessage adalah satu baris log pesan. From: "user", sessionId, atau "system";

@@ -100,8 +100,8 @@ func (s *Store) List() ([]Category, []Agent) {
 
 // AgentInput adalah masukan UpsertAgent.
 type AgentInput struct {
-	ID, Name, CategoryID, ProviderID, Model string
-	IsDefault                               bool
+	ID, Name, CategoryID, ProviderID, Model, PresetID string
+	IsDefault                                         bool
 }
 
 // UpsertAgent membuat atau memperbarui agent.
@@ -131,6 +131,10 @@ func (s *Store) UpsertAgent(in AgentInput) (Agent, error) {
 	}
 	model := strings.TrimSpace(in.Model)
 	provID := strings.TrimSpace(in.ProviderID)
+	presetID := strings.TrimSpace(in.PresetID)
+	if err := validatePreset(presetID, provID); err != nil {
+		return Agent{}, err
+	}
 
 	cur := -1
 	if in.ID != "" {
@@ -152,7 +156,7 @@ func (s *Store) UpsertAgent(in AgentInput) (Agent, error) {
 		a.ID = newAgentID()
 	}
 	sameCat := cur >= 0 && oldCat == in.CategoryID
-	a.Name, a.CategoryID, a.ProviderID, a.Model = name, in.CategoryID, provID, model
+	a.Name, a.CategoryID, a.ProviderID, a.Model, a.PresetID = name, in.CategoryID, provID, model, presetID
 
 	others := 0
 	for _, i := range st.agentsIn(in.CategoryID) {

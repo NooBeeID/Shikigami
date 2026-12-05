@@ -93,12 +93,13 @@ func RegisterIPC(srv *ipc.Server, s *Store) {
 			CategoryID string `json:"categoryId"`
 			ProviderID string `json:"providerId"`
 			Model      string `json:"model"`
+			PresetID   string `json:"presetId"`
 			IsDefault  bool   `json:"isDefault"`
 		}
 		if err := decode(p, &in); err != nil {
 			return nil, err
 		}
-		a, err := s.UpsertAgent(AgentInput{ID: in.ID, Name: in.Name, CategoryID: in.CategoryID, ProviderID: in.ProviderID, Model: in.Model, IsDefault: in.IsDefault})
+		a, err := s.UpsertAgent(AgentInput{ID: in.ID, Name: in.Name, CategoryID: in.CategoryID, ProviderID: in.ProviderID, Model: in.Model, PresetID: in.PresetID, IsDefault: in.IsDefault})
 		if err != nil {
 			return nil, toIPCError(err)
 		}
