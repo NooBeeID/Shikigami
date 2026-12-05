@@ -150,7 +150,15 @@ type TestResult struct {
 // kosong memakai yang tersimpan.
 func (m *Manager) Test(ctx context.Context, in Input) TestResult {
 	c := in.Connection
-	if in.ID != "" {
+	if in.ID != "" && in.Name == "" && in.Kind == "" {
+		// Hanya id: uji koneksi tersimpan apa adanya.
+		old, err := m.store.Get(in.ID)
+		if err != nil {
+			return TestResult{Message: err.Error()}
+		}
+		c = old
+		in = Input{Connection: old}
+	} else if in.ID != "" {
 		if old, err := m.store.Get(in.ID); err == nil {
 			if c.Password == "" && !in.ClearPassword {
 				c.Password = old.Password
@@ -189,9 +197,9 @@ func (m *Manager) Test(ctx context.Context, in Input) TestResult {
 // explain menerjemahkan galat driver menjadi pesan jelas tanpa rahasia.
 func (m *Manager) explain(ctx context.Context, c Connection, err error, timeoutSec int) string {
 	switch {
-	case errors.Is(err, context.DeadlineExceeded) || errors.Is(ctx.Err(), context.DeadlineExceeded):
+	case errors.Is(ctx.Err(), context.DeadlineExceeded):
 		return fmt.Sprintf("melewati batas waktu %d detik", timeoutSec)
-	case errors.Is(err, context.Canceled) || errors.Is(ctx.Err(), context.Canceled):
+	case errors.Is(ctx.Err(), context.Canceled):
 		return "dibatalkan"
 	}
 	return Scrub(err.Error(), c)

@@ -48,6 +48,26 @@ func init() {
 type mongoDriver struct {
 	c  Connection
 	cl *mongo.Client
+
+	mu sync.Mutex
+	ok bool // server sudah terpilih (ping sukses)
+}
+
+// ready memastikan server terjangkau dengan batas 10 dtk supaya galat koneksi
+// muncul cepat dan jelas, bukan menunggu seluruh timeout query.
+func (d *mongoDriver) ready(ctx context.Context) error {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if d.ok {
+		return nil
+	}
+	pctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	if err := d.cl.Ping(pctx, readpref.PrimaryPreferred()); err != nil {
+		return err
+	}
+	d.ok = true
+	return nil
 }
 
 func (d *mongoDriver) Close() error {
@@ -57,7 +77,7 @@ func (d *mongoDriver) Close() error {
 }
 
 func (d *mongoDriver) Ping(ctx context.Context) (string, error) {
-	if err := d.cl.Ping(ctx, readpref.PrimaryPreferred()); err != nil {
+	if err := d.ready(ctx); err != nil {
 		return "", err
 	}
 	var out struct {
@@ -70,6 +90,9 @@ func (d *mongoDriver) Ping(ctx context.Context) (string, error) {
 }
 
 func (d *mongoDriver) Browse(ctx context.Context, req BrowseReq) (*BrowseResult, error) {
+	if err := d.ready(ctx); err != nil {
+		return nil, err
+	}
 	res := &BrowseResult{}
 	switch req.Op {
 	case "databases":
@@ -168,6 +191,9 @@ func (d *mongoDriver) Query(ctx context.Context, req QueryReq, limit int) (*Resu
 	}
 	if req.Database == "" {
 		return nil, errors.New("database wajib diisi")
+	}
+	if err := d.ready(ctx); err != nil {
+		return nil, err
 	}
 	ro := req.ReadOnly()
 	coll := d.cl.Database(req.Database).Collection(mq.Collection)

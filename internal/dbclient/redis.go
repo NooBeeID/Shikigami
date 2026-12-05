@@ -16,7 +16,13 @@ import (
 	"github.com/redis/go-redis/v9/maintnotifications"
 )
 
+// quietLogger membungkam log internal go-redis (galat dial sudah kita kembalikan ke UI).
+type quietLogger struct{}
+
+func (quietLogger) Printf(context.Context, string, ...interface{}) {}
+
 func init() {
+	redis.SetLogger(quietLogger{})
 	registerDriver(KindRedis, func(c Connection) (Driver, error) {
 		d := &redisDriver{c: c, clients: map[int]*redis.Client{}, flags: map[string]bool{}}
 		if _, err := d.options(0); err != nil {
@@ -160,6 +166,9 @@ func (d *redisDriver) Browse(ctx context.Context, req BrowseReq) (*BrowseResult,
 }
 
 func (d *redisDriver) browseDatabases(ctx context.Context, c *redis.Client) (*BrowseResult, error) {
+	if err := c.Ping(ctx).Err(); err != nil {
+		return nil, err
+	}
 	n := 16
 	if r, err := c.ConfigGet(ctx, "databases").Result(); err == nil {
 		if v, ok := r["databases"]; ok {
