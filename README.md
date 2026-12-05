@@ -6,7 +6,7 @@ Aplikasi desktop (macOS dan Windows) untuk menjalankan banyak sesi AI agent (Cla
 
 ![Demo: pindah ke server remote, buka folder server, jalankan sesi, putus dan tersambung ulang](docs/images/remote-demo.gif)
 
-Unduh rilis Windows di [Releases](https://github.com/NooBeeID/Shikigami/releases) (paket zip + `install.cmd`), atau build sendiri (lihat [Build](#build)).
+Unduh rilis di [Releases](https://github.com/NooBeeID/Shikigami/releases): `.dmg` untuk macOS dan paket zip + `install.cmd` untuk Windows. Atau build sendiri (lihat [Build](#build)).
 
 Terdiri dari tiga biner:
 
@@ -21,7 +21,7 @@ Status: fase 0–3 di spec, port Windows, dan Remote (SSH) sudah ter-merge (rili
 ### 1. Pasang dan buka
 
 - **Windows**: unduh `Shikigami-<versi>-windows-x64.zip` dari Releases, ekstrak, klik dua kali `install.cmd`, lalu buka **Shikigami** dari Start Menu. Per-pengguna, tanpa admin. Biner belum ditandatangani, jadi SmartScreen bisa memberi peringatan (More info → Run anyway).
-- **macOS**: `make app` (lihat [Build](#build)), lalu buka `build/bin/shikigami`.
+- **macOS** (Apple Silicon): unduh `Shikigami-<versi>-macos-arm64.dmg` dari Releases, buka, seret **Shikigami** ke **Applications**, lalu buka dari Launchpad. Aplikasi belum di-notarize Apple, jadi Gatekeeper bisa menolak saat pertama dibuka: klik kanan → **Open** → **Open**, atau jalankan `xattr -dr com.apple.quarantine /Applications/Shikigami.app`. Checksum ada di berkas `.sha256` di sebelahnya. Build sendiri: `make app` lalu `make install` (pasang ke `/Applications`), atau `make dist-mac VERSION=x.y.z` untuk membuat `.dmg` di `build/release/`.
 
 Saat pertama dibuka kamu melihat layar sambutan dengan **Open Workspace** dan **Create New Workspace**.
 

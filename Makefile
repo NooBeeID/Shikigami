@@ -2,7 +2,7 @@ SHELL := /bin/bash
 VERSION ?= dev
 LDFLAGS := -X main.version=$(VERSION)
 
-.PHONY: build build-ui build-daemon build-app build-remote run-daemon clean check app install uninstall link-cli
+.PHONY: build build-ui build-daemon build-app build-remote run-daemon clean check app dist-mac install uninstall link-cli
 
 build:
 	$(MAKE) build-ui
@@ -42,6 +42,10 @@ check:
 
 app: build
 	VERSION=$(VERSION) ./scripts/make-app.sh
+
+# Paket rilis macOS: build/release/Shikigami-<versi>-macos-<arch>.dmg
+dist-mac:
+	VERSION=$(VERSION) ./scripts/package-macos.sh
 
 install: app
 	./scripts/install.sh install
