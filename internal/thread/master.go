@@ -81,6 +81,7 @@ func (m *Manager) SpawnMaster(t Thread) (Participant, error) {
 		Cwd:         dir,
 		ProviderID:  ch.Prov.ID(),
 		Model:       ch.Model,
+		Preset:      ch.Agent.PresetID,
 	})
 	if err != nil {
 		return Participant{}, fmt.Errorf("buat sesi master: %w", err)
@@ -98,6 +99,7 @@ func (m *Manager) SpawnMaster(t Thread) (Participant, error) {
 		part.AgentName = ch.Agent.Name
 		part.Category = "orchestrator"
 		part.Model = ch.Model
+		part.PresetID = ch.Agent.PresetID
 	}
 	if _, err := m.AddParticipant(t.ID, part); err != nil {
 		_ = m.cfg.Sessions.Kill(s.ID) // sesi milik sendiri

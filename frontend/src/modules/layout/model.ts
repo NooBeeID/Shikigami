@@ -1,6 +1,6 @@
 // Model pohon pane: tipe dan fungsi murni (tanpa IPC, tanpa mutasi masukan).
 
-export type PaneKind = 'terminal' | 'file' | 'thread' | 'lark-board' | 'lark-doc' | 'git-mr' | 'git-pipeline' | 'review'; // string terbuka lewat registerPaneKind
+export type PaneKind = 'terminal' | 'file' | 'thread' | 'lark-board' | 'lark-doc' | 'git-mr' | 'git-pipeline' | 'review' | 'docker-container'; // string terbuka lewat registerPaneKind
 export interface Tab {
   id: string; // prefix 't_'
   kind: PaneKind;
@@ -228,6 +228,7 @@ function sameContent(nl: NewLeaf, t: Tab): boolean {
   if (nl.kind === 'review' || t.kind === 'review') {
     return nl.kind === t.kind && nl.reviewSessionId !== undefined && t.reviewSessionId === nl.reviewSessionId && t.filePath === nl.filePath;
   }
+  if (nl.kind === 'docker-container') return t.kind === 'docker-container' && nl.sourceId !== undefined && t.sourceId === nl.sourceId;
   if (nl.sessionId !== undefined && t.sessionId === nl.sessionId) return true;
   if (nl.filePath !== undefined && t.filePath === nl.filePath && t.projectId === nl.projectId) return true;
   if (nl.threadId !== undefined && t.threadId === nl.threadId) return true;

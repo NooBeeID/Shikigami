@@ -12,6 +12,8 @@ export interface Agent {
   categoryId: string;
   providerId: string;
   model: string;
+  /** Launch preset (mis. "Claude kantor"); kosong = binary/akun bawaan provider. */
+  presetId?: string;
   isDefault: boolean;
 }
 export interface AgentsSnapshot {
@@ -29,6 +31,7 @@ export interface AgentUpsertInput {
   categoryId: string;
   providerId: string;
   model: string;
+  presetId: string;
   isDefault: boolean;
 }
 export interface CategoryDeleteInput {
