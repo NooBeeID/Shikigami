@@ -3,6 +3,7 @@ import { registerSettingsPage } from './pages';
 import ConnectorsPlaceholder from './ConnectorsPlaceholder.svelte';
 import McpPage from './McpPage.svelte';
 import PresetsPage from './PresetsPage.svelte';
+import AboutPage from './AboutPage.svelte';
 import SettingsModal from './SettingsModal.svelte';
 import './agents';
 
@@ -10,6 +11,7 @@ import './agents';
 registerSettingsPage({ id: 'connectors', title: 'Connector', order: 10, component: ConnectorsPlaceholder });
 registerSettingsPage({ id: 'presets', title: 'Launch Preset', order: 17, component: PresetsPage });
 registerSettingsPage({ id: 'mcp', title: 'MCP', order: 20, component: McpPage });
+registerSettingsPage({ id: 'about', title: 'Tentang', order: 90, component: AboutPage });
 registerPanel({ id: 'settings-modal', area: 'statusbar', order: 95, component: SettingsModal });
 
 export { openSettings, closeSettings, settingsOpen, activePage } from './store';

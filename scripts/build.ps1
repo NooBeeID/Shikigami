@@ -18,6 +18,7 @@ if (-not $SkipUI) {
     Push-Location frontend
     npm install
     if ($LASTEXITCODE) { throw "npm install gagal" }
+    $env:VERSION = $Version
     npm run build
     if ($LASTEXITCODE) { throw "npm run build gagal" }
     Pop-Location

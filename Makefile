@@ -10,7 +10,7 @@ build:
 	$(MAKE) build-app
 
 build-ui:
-	cd frontend && npm install && npm run build
+	cd frontend && npm install && VERSION=$(VERSION) npm run build
 
 build-daemon:
 	./scripts/embed-ui.sh
