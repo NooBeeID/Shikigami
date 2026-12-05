@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -26,6 +27,7 @@ const (
 	handshakeTimeout = 25 * time.Second
 	closeGrace       = 2 * time.Second
 	stderrKeep       = 4096
+	scpTimeout       = 5 * time.Minute
 )
 
 // SSHBinary mengembalikan path biner ssh.
@@ -42,8 +44,12 @@ func SSHBinary() (string, error) {
 
 // sshArgs menyusun argumen ssh non-interaktif untuk host (tanpa command).
 func (h Host) sshArgs() []string {
+	return append(append([]string{"-T"}, h.connOpts("-p")...), h.Target)
+}
+
+// connOpts adalah opsi koneksi yang dipakai bersama ssh dan scp. portFlag: "-p" (ssh) / "-P" (scp).
+func (h Host) connOpts(portFlag string) []string {
 	a := []string{
-		"-T",
 		"-o", "BatchMode=yes",
 		"-o", "StrictHostKeyChecking=accept-new",
 		"-o", "ConnectTimeout=10",
@@ -54,12 +60,53 @@ func (h Host) sshArgs() []string {
 		a = append(a, extra...)
 	}
 	if h.Port > 0 {
-		a = append(a, "-p", strconv.Itoa(h.Port))
+		a = append(a, portFlag, strconv.Itoa(h.Port))
 	}
 	if h.Identity != "" {
 		a = append(a, "-i", h.Identity, "-o", "IdentitiesOnly=yes")
 	}
-	return append(a, h.Target)
+	return a
+}
+
+// SCPBinary mencari scp: di folder yang sama dengan ssh, lalu di PATH.
+func SCPBinary() (string, error) {
+	if ssh, err := SSHBinary(); err == nil {
+		name := "scp"
+		if strings.HasSuffix(strings.ToLower(ssh), ".exe") {
+			name = "scp.exe"
+		}
+		sib := filepath.Join(filepath.Dir(ssh), name)
+		if st, err := os.Stat(sib); err == nil && !st.IsDir() {
+			return sib, nil
+		}
+	}
+	p, err := exec.LookPath("scp")
+	if err != nil {
+		return "", errors.New("biner scp tidak ditemukan")
+	}
+	return p, nil
+}
+
+// scpTo menyalin file lokal ke path remote (relatif terhadap home) lewat scp.
+func scpTo(ctx context.Context, h Host, local, remotePath string) (string, error) {
+	scp, err := SCPBinary()
+	if err != nil {
+		return "", err
+	}
+	ctx, cancel := context.WithTimeout(ctx, scpTimeout)
+	defer cancel()
+	args := append(h.connOpts("-P"), "-q", local, h.Target+":"+remotePath)
+	cmd := exec.CommandContext(ctx, scp, args...)
+	platform.HideWindow(cmd)
+	var errb bytes.Buffer
+	cmd.Stderr = &errb
+	if err := cmd.Run(); err != nil {
+		if ctx.Err() == context.DeadlineExceeded {
+			return strings.TrimSpace(errb.String()), fmt.Errorf("scp melewati batas waktu %s", scpTimeout)
+		}
+		return strings.TrimSpace(errb.String()), err
+	}
+	return "", nil
 }
 
 // posixQuote membungkus s dengan kutip tunggal untuk shell POSIX.
