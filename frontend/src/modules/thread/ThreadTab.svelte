@@ -7,7 +7,7 @@
   import { errorText, getThread } from './thread-client';
   import { loadMessages, messagesByThread, sendMessage, threads, upsertThreadIfActiveWorkspace } from './thread-store';
 
-  let { threadId }: { threadId: string; visible?: boolean } = $props();
+  let { threadId, visible = true }: { threadId: string; visible?: boolean } = $props();
 
   const thread = $derived($threads.find((t) => t.id === threadId));
   const messages = $derived($messagesByThread[threadId] ?? []);
@@ -49,7 +49,7 @@
   {#if thread}
     <ThreadHeader {thread} />
     <div class="mid">
-      <div class="main"><MessageList {thread} {messages} /></div>
+      <div class="main"><MessageList {thread} {messages} {visible} /></div>
       {#if $sidePanel}
         <aside><ThreadSlot name="side-panel" {thread} /></aside>
       {/if}

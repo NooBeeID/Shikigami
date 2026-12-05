@@ -38,6 +38,7 @@
 
 <div class="wrap" bind:this={root}>
   <button type="button" class="head" aria-haspopup="listbox" aria-expanded={open} onclick={() => (open = !open)}>
+    <span class="avatar" aria-hidden="true">{($activeWorkspace?.name ?? '?').slice(0, 1).toUpperCase()}</span>
     <span class="text">
       <span class="name">{$activeWorkspace?.name ?? 'Tanpa workspace'}</span>
       <span class="sub">{projectCount} project · {sessionCount} sesi</span>
@@ -45,10 +46,10 @@
     <span class="chev" aria-hidden="true">▾</span>
   </button>
   {#if open}
-    <ul class="menu" role="listbox">
+    <ul class="menu sb-menu" role="listbox">
       {#each $workspaces as w (w.id)}
         <li role="option" aria-selected={w.id === $activeWorkspaceId}>
-          <button type="button" class:active={w.id === $activeWorkspaceId} onclick={() => pick(w.id)}>
+          <button type="button" class="sb-menu-item" class:active={w.id === $activeWorkspaceId} onclick={() => pick(w.id)}>
             <span class="mark">{w.id === $activeWorkspaceId ? '✓' : ''}</span>{w.name}
           </button>
         </li>
@@ -60,17 +61,18 @@
 </div>
 
 <style>
-  .wrap { position: relative; min-width: 0; }
-  .head { display: flex; align-items: center; justify-content: space-between; gap: 6px; width: 100%; text-align: left; font: inherit; color: var(--fg, #222); background: transparent; border: 1px solid transparent; border-radius: 6px; padding: 12px 20px; cursor: pointer; }
-  .head:hover { background: var(--bg-hover, #0001); }
-  .text { display: flex; flex-direction: column; min-width: 0; }
-  .name { font-weight: 600; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .sub { font-size: 13px; color: var(--fg-muted, #888); }
-  .chev { color: var(--fg-muted, #888); font-size: 13px; flex: none; }
-  .menu { position: absolute; top: 100%; left: 0; right: 0; z-index: 20; margin: 2px 0 0; padding: 4px; list-style: none; max-height: 240px; overflow: auto; background: var(--bg-elev, #fff); border: 1px solid var(--border, #8884); border-radius: 6px; box-shadow: 0 6px 18px #0004; }
-  .menu button { display: flex; align-items: center; gap: 4px; width: 100%; text-align: left; font: inherit; font-size: 14px; color: var(--fg, #222); background: transparent; border: 0; border-radius: 4px; padding: 5px 6px; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .menu button:hover { background: var(--bg-hover, #0001); }
-  .menu button.active { color: var(--accent, #3b82f6); font-weight: 600; }
+  .wrap { position: relative; min-width: 0; padding: 0 10px 6px; }
+  .head { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; cursor: pointer; }
+  .head:hover { background: var(--bg-hover); }
+  .head[aria-expanded='true'] { border-color: var(--accent); }
+  .avatar { flex: none; display: grid; place-items: center; width: 28px; height: 28px; font-size: 13px; font-weight: 700; color: #fff; background: var(--accent); border-radius: 7px; }
+  .text { display: flex; flex-direction: column; min-width: 0; flex: 1; line-height: 1.25; }
+  .name { font-weight: 600; font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sub { font-size: 11.5px; color: var(--fg-muted); }
+  .chev { color: var(--fg-muted); font-size: 11px; flex: none; }
+  .menu { position: absolute; top: 100%; left: 10px; right: 10px; margin-top: 2px; max-height: 240px; overflow: auto; list-style: none; }
+  .menu button { justify-content: flex-start; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .menu button.active { color: var(--accent); font-weight: 600; }
   .mark { display: inline-block; width: 12px; flex: none; }
-  .empty { padding: 6px; font-size: 14px; color: var(--fg-muted, #888); }
+  .empty { padding: 6px 8px; font-size: 12.5px; color: var(--fg-muted); }
 </style>

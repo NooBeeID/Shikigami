@@ -70,7 +70,7 @@
     <StatusBadge sessionId={session.id} compact />
     <span class="title">{title}</span>
     <ReviewBadge sessionId={session.id} />
-    <span class="prov">{badge}</span>
+    <span class="sb-chip">{badge}</span>
     {#if inLayout}<span class="in" title="Tampil di layout" aria-label="Tampil di layout"></span>{/if}
   </button>
   <button
@@ -82,40 +82,39 @@
     onclick={(e) => { e.stopPropagation(); menuOpen = !menuOpen; confirming = false; }}
   >…</button>
   {#if menuOpen}
-    <div class="menu" role="menu">
+    <div class="menu sb-menu" role="menu">
       {#if confirming}
         <div class="ask">Akhiri sesi ini?</div>
         <div class="btns">
-          <button type="button" class="danger" onclick={kill}>Akhiri</button>
-          <button type="button" onclick={() => (confirming = false)}>Batal</button>
+          <button type="button" class="sb-btn" onclick={() => (confirming = false)}>Batal</button>
+          <button type="button" class="sb-btn primary danger-fill" onclick={kill}>Akhiri</button>
         </div>
       {:else}
-        <button type="button" role="menuitem" onclick={() => { openIt(); closeMenu(); }}>Buka di layout</button>
+        <button type="button" class="sb-menu-item" role="menuitem" onclick={() => { openIt(); closeMenu(); }}>Buka di layout</button>
         {#each $menuItems as It (It.id)}
           <It.component sessionId={session.id} onDone={closeMenu} />
         {/each}
-        <button type="button" role="menuitem" disabled={exited} onclick={() => (confirming = true)}>Akhiri sesi</button>
+        <button type="button" class="sb-menu-item danger" role="menuitem" disabled={exited} onclick={() => (confirming = true)}>Akhiri sesi</button>
       {/if}
     </div>
   {/if}
 </div>
 
 <style>
-  .row { position: relative; display: flex; align-items: center; min-width: 0; border-radius: 6px; margin-bottom: 2px; }
-  .row:hover { background: var(--bg-hover, #0001); }
+  .row { position: relative; display: flex; align-items: center; min-width: 0; border-radius: var(--sb-radius); }
+  .row:hover, .row:focus-within { background: var(--bg-hover); }
   .row.exited { opacity: 0.5; }
-  .main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; text-align: left; font: inherit; font-size: 15px; color: var(--fg, #222); background: transparent; border: 0; padding: 10px 8px 10px 22px; cursor: pointer; }
+  .main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; text-align: left; font: inherit; font-size: 13px; color: var(--fg); background: transparent; border: 0; border-radius: var(--sb-radius); padding: 6px 4px 6px 24px; min-height: 32px; cursor: pointer; }
+  .main:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
   .title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .prov { font-size: 12px; color: var(--fg-muted, #888); border: 1px solid var(--border, #8884); border-radius: 3px; padding: 1px 5px; flex: none; }
-  .in { width: 6px; height: 6px; border-radius: 50%; background: var(--accent, #3b82f6); flex: none; }
-  .more { flex: none; font: inherit; color: var(--fg-muted, #888); background: transparent; border: 0; padding: 4px 10px; margin-right: 4px; cursor: pointer; border-radius: 4px; }
-  .more:hover { color: var(--fg, #222); }
-  .menu { position: absolute; top: 100%; right: 0; z-index: 20; min-width: 140px; padding: 4px; background: var(--bg-elev, #fff); border: 1px solid var(--border, #8884); border-radius: 6px; box-shadow: 0 6px 18px #0004; display: flex; flex-direction: column; gap: 2px; }
-  .menu button { text-align: left; font: inherit; font-size: 14px; color: var(--fg, #222); background: transparent; border: 0; border-radius: 4px; padding: 5px 8px; cursor: pointer; }
-  .menu button:hover:not(:disabled) { background: var(--bg-hover, #0001); }
-  .menu button:disabled { opacity: 0.4; cursor: default; }
-  .ask { font-size: 14px; padding: 4px 8px; }
-  .btns { display: flex; gap: 4px; }
-  .menu .btns button { flex: 1; text-align: center; border: 1px solid var(--border, #8884); }
-  .menu .btns .danger { color: var(--danger, #e5484d); border-color: var(--danger, #e5484d); }
+  .in { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); flex: none; }
+  .more { flex: none; width: 24px; height: 24px; margin-right: 4px; padding: 0; display: grid; place-items: center; font-size: 15px; line-height: 1; letter-spacing: 1px; color: var(--fg-muted); background: transparent; border: 0; border-radius: 5px; cursor: pointer; opacity: 0; }
+  .row:hover .more, .row:focus-within .more, .more[aria-expanded='true'] { opacity: 1; }
+  .more:hover { color: var(--fg); background: var(--border); }
+  .menu { position: absolute; top: 100%; right: 4px; min-width: 150px; }
+  .ask { font-size: 12.5px; padding: 4px 8px; }
+  .btns { display: flex; gap: 4px; padding: 0 4px 2px; }
+  .btns button { flex: 1; justify-content: center; }
+  .danger-fill { background: var(--danger); border-color: var(--danger); }
+  .danger-fill:hover:not(:disabled) { background: color-mix(in srgb, var(--danger) 85%, black); }
 </style>

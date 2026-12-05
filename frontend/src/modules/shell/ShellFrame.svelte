@@ -48,7 +48,7 @@
     overflow: hidden;
   }
   .side { position: relative; overflow: hidden; min-width: 0; min-height: 0; background: var(--bg-elev); }
-  .rail-slot { width: 48px; min-width: 0; min-height: 0; overflow: hidden; background: var(--bg-elev); border-right: 1px solid var(--border); }
+  .rail-slot { min-width: 0; min-height: 0; overflow: hidden; background: var(--bg-elev); border-right: 1px solid var(--border); }
   .side.left { border-right: 1px solid var(--border); }
   .side.left.hidden { border-right: 0; }
   .side.right { border-left: 1px solid var(--border); }

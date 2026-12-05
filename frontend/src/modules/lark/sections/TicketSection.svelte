@@ -45,14 +45,18 @@
     padding-bottom: 2px;
   }
   .add {
+    font: inherit;
+    font-size: 12px;
+    padding: 2px 8px;
+    color: var(--fg-muted);
     background: none;
-    border: none;
-    color: var(--fg-muted, #888);
-    font-size: 14px;
+    border: 1px dashed var(--border);
+    border-radius: 6px;
     cursor: pointer;
   }
   .add:hover:not(:disabled) {
-    color: var(--fg, #ddd);
+    color: var(--fg);
+    background: var(--bg-hover);
   }
   .add:disabled {
     opacity: 0.5;
@@ -62,6 +66,6 @@
     margin: 0;
     padding: 4px 6px;
     color: var(--fg-muted, #888);
-    font-size: 14px;
+    font-size: 12.5px;
   }
 </style>

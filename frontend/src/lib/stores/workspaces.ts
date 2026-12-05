@@ -3,6 +3,7 @@ import { call } from '../ipc';
 import type { Workspace, Project } from './types';
 import { sessions, loadSessions } from './sessions';
 import { normalizeList } from './util';
+import { resolveProjectId, rememberProjectId } from './projectPreference';
 
 export const workspaces: Writable<Workspace[]> = writable<Workspace[]>([]);
 export const activeWorkspaceId: Writable<string | null> = writable<string | null>(null);
@@ -33,10 +34,6 @@ function clearActive(): void {
   sessions.set([]);
 }
 
-function firstProjectId(ws: Workspace | undefined | null): string | null {
-  return ws?.projects?.[0]?.id ?? null;
-}
-
 function replaceWorkspace(ws: Workspace): void {
   workspaces.update((l) => (l.some((x) => x.id === ws.id) ? l.map((x) => (x.id === ws.id ? ws : x)) : [...l, ws]));
 }
@@ -56,7 +53,7 @@ export async function loadWorkspaces(): Promise<void> {
   }
   const pid = get(activeProjectId);
   if (!pid || !cur.projects?.some((p) => p.id === pid)) {
-    activeProjectId.set(firstProjectId(cur));
+    activeProjectId.set(resolveProjectId(cur));
   }
 }
 
@@ -64,13 +61,16 @@ export async function loadWorkspaces(): Promise<void> {
 export async function selectWorkspace(id: string): Promise<void> {
   const ws = get(workspaces).find((w) => w.id === id);
   activeWorkspaceId.set(id);
-  activeProjectId.set(firstProjectId(ws));
+  activeProjectId.set(resolveProjectId(ws));
   await loadSessions();
 }
 
 // FINAL(foundation): hanya menentukan cwd sesi baru, tidak menyentuh sessions.
 export function selectProject(id: string): void {
+  const ws = get(activeWorkspace);
+  if (!ws?.projects?.some((p) => p.id === id)) return;
   activeProjectId.set(id);
+  rememberProjectId(ws.id, id);
 }
 
 // FINAL(shell-layout)
@@ -142,7 +142,7 @@ export async function addProject(path: string, name?: string): Promise<Project> 
       l.map((w) => (w.id === workspaceId ? { ...w, projects: [...(w.projects ?? []), project] } : w)),
     );
   }
-  if (!get(activeProjectId)) activeProjectId.set(project.id);
+  if (get(activeWorkspaceId) === workspaceId) selectProject(project.id);
   return project;
 }
 
@@ -159,5 +159,9 @@ export async function removeProject(id: string): Promise<void> {
       return { ...w, projects: remaining };
     }),
   );
-  if (get(activeProjectId) === id) activeProjectId.set(remaining[0]?.id ?? null);
+  if (get(activeProjectId) === id) {
+    const next = remaining[0]?.id ?? null;
+    activeProjectId.set(next);
+    if (next) rememberProjectId(workspaceId, next);
+  }
 }

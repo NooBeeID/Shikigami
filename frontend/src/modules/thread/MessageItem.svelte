@@ -1,5 +1,7 @@
 <script lang="ts">
   import ThreadSlot from './ThreadSlot.svelte';
+  import LinkedText from '../terminal/LinkedText.svelte';
+  import MarkdownView from '../files/viewer/MarkdownView.svelte';
   import { participantName } from './thread-store';
   import { avatarColor, formatTime, initials } from './format';
   import type { Thread, ThreadMessage } from './types';
@@ -10,16 +12,18 @@
   const receiver = $derived(participantName(thread, message.to));
   const time = $derived(formatTime(message.ts));
   const plain = $derived(message.kind === 'system' || message.kind === 'activity');
+  // Chat: Enter tunggal harus tampil sebagai baris baru (markdown biasa menggabungnya jadi spasi).
+  const md = $derived(message.text.replace(/([^\n])\n(?!\n)/g, '$1  \n'));
 </script>
 
 {#if plain}
-  <div class="sys">{message.text}{#if time} <span class="t">{time}</span>{/if}</div>
+  <div class="sys"><LinkedText text={message.text} workspaceId={thread.workspaceId} />{#if time} <span class="t">{time}</span>{/if}</div>
 {:else}
   <div class="msg" class:user={message.from === 'user'}>
     <span class="avatar" style:background={avatarColor(message.from)} aria-hidden="true">{initials(sender)}</span>
     <div class="body">
       <div class="meta"><span class="who">{sender} -> {receiver}</span>{#if time}<span class="t">{time}</span>{/if}</div>
-      <div class="text">{message.text}</div>
+      <div class="text"><MarkdownView source={md} workspaceId={thread.workspaceId} compact /></div>
     </div>
   </div>
 {/if}
@@ -34,5 +38,5 @@
   .meta { display: flex; gap: 8px; align-items: baseline; font-size: 13px; color: var(--fg-muted, #888); }
   .who { font-weight: 600; color: var(--fg, #222); }
   .t { color: var(--fg-muted, #888); }
-  .text { font-size: 15px; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--fg, #222); }
+  .text { font-size: 15px; overflow-wrap: anywhere; color: var(--fg, #222); }
 </style>

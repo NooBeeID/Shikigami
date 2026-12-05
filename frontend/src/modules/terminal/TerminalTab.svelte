@@ -14,6 +14,7 @@
   } from './terminal-client';
   import { currentTerminalFontSize, registerTerminalInstance } from './font-scale';
   import { registerTerminalPaste } from './paste';
+  import { registerTerminalLinks } from './links';
 
   let { sessionId, scrollback = 2000, visible = true, fontSize, onTitle }:
     { sessionId: string; scrollback?: number; visible?: boolean; fontSize?: number; onTitle?: (t: string) => void } = $props();
@@ -67,15 +68,26 @@
     });
 
     // Antrian tulis saat tersembunyi.
-    let queue: (Uint8Array | string)[] = [];
+    type Chunk = { data: Uint8Array | string; replay: boolean };
+    let queue: Chunk[] = [];
     let queueBytes = 0;
     const sizeOf = (c: Uint8Array | string) => (typeof c === 'string' ? c.length : c.byteLength);
-    function emit(chunk: Uint8Array | string) {
-      if (visibleNow) { term.write(chunk); return; }
-      queue.push(chunk);
-      queueBytes += sizeOf(chunk);
+    // Scrollback yang diputar ulang memuat query terminal lama (CPR, DA, DECRQM).
+    // Jawaban xterm untuk query itu tidak boleh dikirim ke program sebagai input,
+    // karena program sudah tidak menunggunya (Codex jadi menerima ketikan nyasar).
+    let replaying = 0;
+    function writeChunk(c: Chunk) {
+      if (!c.replay) { term.write(c.data); return; }
+      replaying++;
+      term.write(c.data, () => { replaying--; });
+    }
+    function emit(data: Uint8Array | string, replay = false) {
+      const c: Chunk = { data, replay };
+      if (visibleNow) { writeChunk(c); return; }
+      queue.push(c);
+      queueBytes += sizeOf(data);
       while (queueBytes > MAX_QUEUE_BYTES && queue.length > 1) {
-        queueBytes -= sizeOf(queue.shift()!);
+        queueBytes -= sizeOf(queue.shift()!.data);
       }
     }
 
@@ -99,20 +111,29 @@
     });
     const unsubExit = subscribeExit(id, () => markEnded());
 
-    const sendResize = () => { resizeSession(id, term.cols, term.rows).catch(() => {}); };
+    // Kirim ukuran hanya bila berubah (force = setelah attach, PTY mungkin masih 80x24).
+    let sentCols = 0;
+    let sentRows = 0;
+    const sendResize = (force = false) => {
+      if (!force && term.cols === sentCols && term.rows === sentRows) return;
+      sentCols = term.cols;
+      sentRows = term.rows;
+      resizeSession(id, term.cols, term.rows).catch(() => {});
+    };
 
     (async () => {
       try {
         const res = await attachSession(id);
         if (disposed) return;
-        emit(res.scrollback);
+        emit(res.scrollback, true);
         attachOffset = res.offset;
         for (const ev of pending) {
           if (ev.offset > res.offset) emit(base64ToBytes(ev.data));
         }
         pending.length = 0;
         if (res.session.status === 'exited') markEnded();
-        sendResize();
+        safeFit();
+        sendResize(true);
       } catch (e) {
         if (disposed) return;
         const msg = 'Gagal terhubung ke sesi: ' + (e instanceof Error ? e.message : String(e));
@@ -123,13 +144,14 @@
 
     // Program (mis. Claude Code setelah /rename) mengubah judul lewat OSC 0/2.
     term.onTitleChange((t) => onTitle?.(t));
+    const linkProvider = registerTerminalLinks(term, id);
 
     const unregisterPaste = registerTerminalPaste(id, (text) => {
       if (!ended) term.paste(text);
     });
 
     term.onData((d) => {
-      if (ended) return;
+      if (ended || replaying > 0) return;
       writeSession(id, d).catch(() => {});
     });
 
@@ -142,7 +164,7 @@
       }
       visibleNow = true;
       tryOpen();
-      for (const c of queue) term.write(c);
+      for (const c of queue) writeChunk(c);
       queue = [];
       queueBytes = 0;
       safeFit();
@@ -165,11 +187,16 @@
       tryOpen();
       safeFit();
       clearTimeout(timer);
+      // Zoom native (pageZoom) mengubah DPR; xterm mengukur ulang sel secara
+      // asinkron. Tunggu dua frame + jeda agar fit() memakai ukuran sel baru.
       timer = setTimeout(() => {
-        if (!visibleNow || disposed) return;
-        safeFit();
-        sendResize();
-      }, 100);
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+          if (!visibleNow || disposed) return;
+          safeFit();
+          sendResize();
+          try { term.refresh(0, term.rows - 1); } catch { /* belum terbuka */ }
+        }));
+      }, 150);
     };
     const ro = new ResizeObserver(refitSettled);
     ro.observe(host);
@@ -185,6 +212,7 @@
 
     return () => {
       disposed = true;
+      linkProvider.dispose();
       unregisterPaste();
       unsubOut();
       unsubExit();

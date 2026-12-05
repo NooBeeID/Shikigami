@@ -5,8 +5,9 @@
     open,
     onclose,
     title,
+    large = false,
     children,
-  }: { open: boolean; onclose: () => void; title?: string; children: Snippet } = $props();
+  }: { open: boolean; onclose: () => void; title?: string; large?: boolean; children: Snippet } = $props();
 
   let dialogEl: HTMLDivElement | undefined = $state();
 
@@ -79,6 +80,7 @@
   <div class="backdrop" onpointerdown={onBackdrop}>
     <div
       class="dialog"
+      class:large
       role="dialog"
       aria-modal="true"
       aria-label={title}
@@ -117,6 +119,10 @@
     display: flex;
     flex-direction: column;
     outline: none;
+  }
+  .dialog.large {
+    width: min(1100px, calc(100vw - 96px));
+    height: min(760px, calc(100vh - 96px));
   }
   header {
     display: flex;

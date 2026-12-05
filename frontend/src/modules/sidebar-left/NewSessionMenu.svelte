@@ -55,34 +55,29 @@
 
 <div class="wrap" bind:this={root}>
   {#if open && !noWorkspace}
-    <div class="pop">
+    <div class="pop sb-menu">
       {#if projects.length === 0}
         <div class="dim">Belum ada project</div>
-        <button type="button" class="item" onclick={() => { openFolder(); open = false; }}>Open Folder…</button>
+        <button type="button" class="sb-menu-item" onclick={() => { openFolder(); open = false; }}>Open Folder…</button>
       {:else}
-        <label class="lbl" for="ns-project">Project</label>
+        <label class="sb-menu-label" for="ns-project">Project</label>
         <select id="ns-project" bind:value={selectedProjectId} disabled={busy}>
           {#each projects as p (p.id)}<option value={p.id}>{p.name}</option>{/each}
         </select>
-        <div class="lbl">Provider</div>
+        <div class="sb-menu-label">Provider</div>
         {#each $providers as p (p.id)}
-          <button type="button" class="item" disabled={busy || p.available === false} title={p.available === false ? 'Tidak tersedia' : p.name} onclick={() => start(p.id)}>{p.name}</button>
+          <button type="button" class="sb-menu-item" disabled={busy || p.available === false} title={p.available === false ? 'Tidak tersedia' : p.name} onclick={() => start(p.id)}>{p.name}</button>
         {/each}
       {/if}
     </div>
   {/if}
-  <button type="button" class="main" aria-haspopup="menu" aria-expanded={open} disabled={noWorkspace} title={noWorkspace ? 'Buka atau buat workspace dulu' : undefined} onclick={() => (open = !open)}>+ New Session</button>
+  <button type="button" class="sb-btn primary block" aria-haspopup="menu" aria-expanded={open} disabled={noWorkspace} title={noWorkspace ? 'Buka atau buat workspace dulu' : undefined} onclick={() => (open = !open)}><span aria-hidden="true">＋</span> Sesi baru</button>
 </div>
 
 <style>
-  .wrap { position: relative; padding: 14px 16px; border-top: 1px solid var(--border, #8884); }
-  .main { width: 100%; font: inherit; font-size: 14px; color: var(--fg, #222); background: transparent; border: 1px solid var(--accent, #3b82f6); border-radius: 6px; padding: 10px 14px; cursor: pointer; }
-  .main:hover { background: var(--bg-hover, #0001); }
-  .pop { position: absolute; bottom: 100%; left: 8px; right: 8px; z-index: 20; margin-bottom: 2px; padding: 6px; display: flex; flex-direction: column; gap: 3px; max-height: 300px; overflow: auto; background: var(--bg-elev, #fff); border: 1px solid var(--border, #8884); border-radius: 6px; box-shadow: 0 6px 18px #0004; }
-  .lbl { font-size: 13px; color: var(--fg-muted, #888); padding: 2px 2px 0; }
-  .dim { font-size: 14px; color: var(--fg-muted, #888); padding: 4px 2px; }
-  select { font: inherit; font-size: 14px; min-width: 0; color: var(--fg, #222); background: var(--bg-elev, transparent); border: 1px solid var(--border, #8884); border-radius: 4px; padding: 3px 6px; }
-  .item { text-align: left; font: inherit; font-size: 14px; color: var(--fg, #222); background: transparent; border: 0; border-radius: 4px; padding: 5px 6px; cursor: pointer; }
-  .item:hover:not(:disabled) { background: var(--bg-hover, #0001); }
-  .item:disabled, .main:disabled { opacity: 0.5; cursor: default; }
+  .wrap { position: relative; padding: 10px; border-top: 1px solid var(--border); }
+  .pop { position: absolute; bottom: 100%; left: 10px; right: 10px; margin-bottom: 4px; max-height: 320px; overflow: auto; }
+  .dim { font-size: 12.5px; color: var(--fg-muted); padding: 6px 8px; }
+  select { font: inherit; font-size: 13px; min-width: 0; margin: 2px 4px 4px; color: var(--fg); background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 5px 8px; }
+  select:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
 </style>

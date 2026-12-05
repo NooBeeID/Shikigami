@@ -62,6 +62,9 @@
 <style>
   .item {
     border-left: 3px solid transparent;
+    margin: 1px 8px;
+    border-radius: var(--sb-radius, 6px);
+    overflow: hidden;
   }
   .item.waiting {
     border-left-color: var(--warn, #f5a524);
@@ -74,7 +77,7 @@
     width: 100%;
     min-width: 0;
     text-align: left;
-    padding: 6px 10px;
+    padding: 7px 10px;
     background: none;
     border: 0;
     color: var(--fg, inherit);
@@ -83,10 +86,11 @@
   }
   .agent-row:hover,
   .agent-row:focus-visible {
-    background: var(--bg-hover, color-mix(in srgb, currentColor 10%, transparent));
+    background: var(--bg-hover);
   }
   .agent-row:focus-visible {
-    outline: 1px solid var(--accent, currentColor);
+    outline: 2px solid var(--accent, currentColor);
+    outline-offset: -2px;
   }
   .status {
     display: inline-flex;
@@ -96,8 +100,8 @@
     color: var(--fg-muted, inherit);
   }
   .dot {
-    width: 8px;
-    height: 8px;
+    width: 7px;
+    height: 7px;
     border-radius: 50%;
     flex: none;
   }

@@ -1,7 +1,10 @@
 <script lang="ts">
   import { parseMarkdown, type Block, type Inline } from './markdown';
+  import LinkedText from '../../terminal/LinkedText.svelte';
 
-  let { source }: { source: string } = $props();
+  // workspaceId: kalau diisi, teks biasa dibuat link URL/path (seperti di thread).
+  // compact: untuk bubble chat — tanpa tinggi penuh/scroll/padding pane.
+  let { source, workspaceId, compact = false }: { source: string; workspaceId?: string; compact?: boolean } = $props();
   const blocks = $derived(parseMarkdown(source));
 
   function openExternal(e: MouseEvent, href: string) {
@@ -15,7 +18,7 @@
 
 {#snippet inlineView(nodes: Inline[])}
   {#each nodes as n}
-    {#if n.t === 'text'}{n.v}
+    {#if n.t === 'text'}{#if workspaceId}<LinkedText text={n.v} {workspaceId} />{:else}{n.v}{/if}
     {:else if n.t === 'code'}<code>{n.v}</code>
     {:else if n.t === 'strong'}<strong>{@render inlineView(n.c)}</strong>
     {:else if n.t === 'em'}<em>{@render inlineView(n.c)}</em>
@@ -77,7 +80,7 @@
   {/if}
 {/snippet}
 
-<div class="markdown" role="region" aria-label="Pratinjau markdown">
+<div class="markdown" class:compact role={compact ? undefined : 'region'} aria-label={compact ? undefined : 'Pratinjau markdown'}>
   {#each blocks as b}{@render blockView(b)}{/each}
 </div>
 
@@ -117,4 +120,14 @@
   .markdown :global(.a-left) { text-align: left; }
   .markdown :global(.a-right) { text-align: right; }
   .markdown :global(.a-center) { text-align: center; }
+
+  .markdown.compact { height: auto; overflow: visible; padding: 0; line-height: 1.5; }
+  .markdown.compact > :global(*) { max-width: none; }
+  .markdown.compact :global(p) { margin: 0.2em 0; }
+  .markdown.compact :global(h1), .markdown.compact :global(h2), .markdown.compact :global(h3),
+  .markdown.compact :global(h4), .markdown.compact :global(h5), .markdown.compact :global(h6) {
+    font-size: 1em; margin: 0.4em 0 0.2em; border: 0; padding: 0;
+  }
+  .markdown.compact :global(ul), .markdown.compact :global(ol) { margin: 0.3em 0; }
+  .markdown.compact :global(blockquote) { margin: 0.3em 0; }
 </style>

@@ -41,7 +41,7 @@
   }
 </script>
 
-<Modal open={$settingsOpen} onclose={closeSettings} title="Pengaturan">
+<Modal open={$settingsOpen} onclose={closeSettings} title="Pengaturan" large>
   <div class="settings-body">
     <div class="settings-tabs" role="tablist" aria-orientation="vertical" aria-label="Halaman pengaturan">
       {#each pages as p (p.id)}

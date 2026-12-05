@@ -5,7 +5,7 @@
   import { participantName } from './thread-store';
   import type { Thread, ThreadMessage } from './types';
 
-  let { thread, messages }: { thread: Thread; messages: ThreadMessage[] } = $props();
+  let { thread, messages, visible = true }: { thread: Thread; messages: ThreadMessage[]; visible?: boolean } = $props();
 
   let el: HTMLDivElement | undefined = $state();
   let stick = $state(true);
@@ -30,6 +30,19 @@
     stick = true;
     unseen = false;
   }
+
+  // Setiap window thread dibuka/ditampilkan lagi (atau ganti thread), langsung ke pesan terbaru.
+  let lastThreadId = '';
+  $effect(() => {
+    const id = thread.id;
+    if (id !== lastThreadId) {
+      lastThreadId = id;
+      lastCount = 0;
+      stick = true;
+    }
+    if (!visible) return;
+    void tick().then(() => requestAnimationFrame(toBottom));
+  });
 
   $effect(() => {
     const n = marker;

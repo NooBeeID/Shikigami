@@ -71,16 +71,17 @@
 </div>
 
 <style>
-  .row { padding: 4px 10px; cursor: pointer; color: var(--fg, #ddd); border-radius: 4px; }
-  .row:hover { background: var(--bg-hover, #2c2c2c); }
+  .row { padding: 6px 10px; cursor: pointer; color: var(--fg); border-radius: var(--sb-radius, 6px); }
+  .row:hover { background: var(--bg-hover); }
   .row:focus-visible { outline: 2px solid var(--accent, #6aa8e8); outline-offset: -2px; }
-  .line1 { display: flex; align-items: center; gap: 6px; font-size: 14px; }
+  .line1 { display: flex; align-items: center; gap: 6px; font-size: 13px; }
   .glyph { color: var(--fg-muted, #888); flex: none; }
   .ref { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .acts { flex: none; display: flex; gap: 2px; }
-  .act { background: none; border: none; color: var(--fg-muted, #888); cursor: pointer; font-size: 14px; padding: 0 4px; border-radius: 4px; }
-  .act:hover { color: var(--fg, #ddd); background: var(--bg-elev, #222); }
+  .acts { flex: none; display: flex; gap: 2px; opacity: 0; }
+  .row:hover .acts, .row:focus-within .acts { opacity: 1; }
+  .act { background: none; border: none; color: var(--fg-muted, #888); cursor: pointer; font-size: 13px; padding: 2px 5px; border-radius: 4px; }
+  .act:hover { color: var(--fg); background: var(--border); }
   .act:focus-visible { outline: 2px solid var(--accent, #6aa8e8); }
-  .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 12px; color: var(--fg-muted, #888); margin-top: 2px; }
+  .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 11.5px; color: var(--fg-muted, #888); margin-top: 3px; }
   .sha { font-family: var(--font-mono, monospace); }
 </style>

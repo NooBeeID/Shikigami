@@ -1,6 +1,7 @@
 <script lang="ts">
   import './styles/theme.css';
   import './styles/base.css';
+  import './styles/sidebar.css';
   import { onMount, onDestroy } from 'svelte';
   import { connection, initStores, activeWorkspaceId } from './lib/stores';
   import LayoutArea from './modules/layout/LayoutArea.svelte';

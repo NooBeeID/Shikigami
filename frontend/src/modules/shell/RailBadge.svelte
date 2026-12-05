@@ -29,7 +29,7 @@
 
 <style>
   .rail-badge {
-    position: absolute; top: 6px; right: 6px; width: 9px; height: 9px;
+    position: absolute; top: 5px; right: 5px; width: 8px; height: 8px; box-shadow: 0 0 0 2px var(--bg-elev);
     border-radius: 50%; background: var(--danger, #e5484d);
     pointer-events: none;
   }

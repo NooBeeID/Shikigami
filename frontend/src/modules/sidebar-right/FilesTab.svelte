@@ -9,6 +9,8 @@
   let hasWorkspace = $state(false);
   let workspaceId = '';
   let activeId = $state<string | null>(null);
+  const activeProject = $derived(projects.find((p) => p.id === activeId) ?? null);
+  const otherProjects = $derived(projects.filter((p) => p.id !== activeId));
   let focusedKey = $state<string | null>(null);
   let treeEl: HTMLDivElement | undefined = $state();
   let lastSig: string | null = null;
@@ -56,11 +58,12 @@
   });
 
   $effect(() => {
-    const sig = projects.map((p) => p.id + '|' + p.path).join('\n');
+    const sig = activeProject ? activeProject.id + '|' + activeProject.path : '';
     if (sig === lastSig) return;
     lastSig = sig;
     focusedKey = null;
-    model.setProjects(projects);
+    autoOpened.clear();
+    model.setProjects(activeProject ? [activeProject] : []);
   });
 
   // Root project aktif dibuka otomatis supaya isinya langsung tampil.
@@ -83,7 +86,12 @@
   }
 
   function activate(row: TreeRow) {
-    if (row.kind === 'project' || row.kind === 'dir') model.toggle(row);
+    if (row.kind === 'project') {
+      const project = projects.find((p) => p.path === row.path);
+      if (project) selectProject(project.id);
+      model.toggle(row);
+    }
+    else if (row.kind === 'dir') model.toggle(row);
     else openFile(row);
   }
 
@@ -182,6 +190,7 @@
   {#if hasWorkspace && projects.length > 0}
     <div class="header">
       <span class="title">Projects</span>
+      {#if activeProject}<span class="active-label">Aktif: {activeProject.name}</span>{/if}
       <button class="icon" aria-label="Segarkan" title="Segarkan" onclick={() => model.refreshAll()}>&#8635;</button>
     </div>
   {/if}
@@ -284,7 +293,20 @@
   {/if}
 
   {#if hasWorkspace && projects.length > 0}
-    <div class="footer">
+    <div class="project-switcher">
+      <div class="switcher-title">Project lain dalam workspace</div>
+      {#if otherProjects.length > 0}
+        <div class="project-list">
+          {#each otherProjects as project (project.id)}
+            <button type="button" class="project-option" title={project.path} onclick={() => selectProject(project.id)}>
+              <span class="project-name">{project.name}</span>
+              <span class="project-path">{project.path}</span>
+            </button>
+          {/each}
+        </div>
+      {:else}
+        <div class="switcher-empty">Tidak ada project lain</div>
+      {/if}
       <button class="primary" onclick={onOpenFolder}>Open Folder…</button>
     </div>
   {/if}
@@ -313,11 +335,22 @@
     min-width: 0;
     font-weight: 600;
   }
-  .footer {
+  .project-switcher {
     flex: none;
-    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 8px 12px 10px;
     border-top: 1px solid var(--border, color-mix(in srgb, currentColor 20%, transparent));
   }
+  .active-label { color: var(--fg-muted, inherit); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .switcher-title { color: var(--fg-muted, inherit); font-size: 12px; font-weight: 600; }
+  .project-list { max-height: 130px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
+  .project-option { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; min-width: 0; width: 100%; padding: 5px 7px; border: 0; border-radius: 4px; background: transparent; color: inherit; text-align: left; cursor: pointer; }
+  .project-option:hover { background: var(--bg-hover, color-mix(in srgb, currentColor 10%, transparent)); }
+  .project-name, .project-path { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .project-path { color: var(--fg-muted, inherit); font-size: 11px; }
+  .switcher-empty { color: var(--fg-muted, inherit); font-size: 12px; padding: 2px 7px; }
   .primary {
     width: 100%;
   }

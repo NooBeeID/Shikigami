@@ -191,6 +191,21 @@ func (s *Store) Files(sessionID, cwd string) ([]FileEntry, error) {
 			TooLarge: t.TooLarge,
 		})
 	}
+	// File yang sudah di-commit (bersih menurut git) tidak perlu ditinjau lagi.
+	rels := make([]string, len(entries))
+	for i, e := range entries {
+		rels[i] = e.Path
+	}
+	if clean := gitCleanPaths(cwd, rels); len(clean) > 0 {
+		kept := entries[:0]
+		for _, e := range entries {
+			if !clean[e.Path] {
+				kept = append(kept, e)
+			}
+		}
+		entries = kept
+		s.dropTouched(sessionID, clean)
+	}
 	sort.Slice(entries, func(i, j int) bool { return entries[i].Path < entries[j].Path })
 	return entries, nil
 }

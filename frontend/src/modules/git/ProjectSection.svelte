@@ -15,9 +15,9 @@
 </script>
 
 <div class="group">
-  <button type="button" class="head" aria-expanded={open} title={repo.webUrl} onclick={() => toggleSection(key, open)}>
-    <span class="chev">{open ? '▾' : '▸'}</span>
-    <span class="name">{name} - {repo.path}</span>
+  <button type="button" class="sb-group head" aria-expanded={open} title={repo.webUrl} onclick={() => toggleSection(key, open)}>
+    <span class="chev" aria-hidden="true">{open ? '▾' : '▸'}</span>
+    <span class="grow">{name} - {repo.path}</span>
   </button>
   {#if open}
     <div class="sub">{provider === 'gitlab' ? 'Merge Request' : 'Pull Request'}</div>
@@ -28,13 +28,5 @@
 </div>
 
 <style>
-  .head {
-    display: flex; align-items: center; gap: 4px; width: 100%;
-    background: none; border: none; color: var(--fg, #ddd);
-    font-size: 14px; font-weight: 600; text-align: left; padding: 5px 8px; cursor: pointer;
-  }
-  .head:hover { background: var(--bg-hover, #2c2c2c); }
-  .chev { color: var(--fg-muted, #888); width: 10px; flex: none; }
-  .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .sub { padding: 4px 12px 0; font-size: 12px; letter-spacing: 0.06em; color: var(--fg-muted, #888); }
+  .sub { padding: 8px 10px 2px; font-size: 10.5px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--fg-muted); }
 </style>

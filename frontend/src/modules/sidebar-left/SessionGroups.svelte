@@ -21,10 +21,10 @@
   {/if}
   {#each groups as g (g.projectId)}
     <section>
-      <button type="button" class="ghead" aria-expanded={!collapsed[g.projectId]} onclick={() => (collapsed[g.projectId] = !collapsed[g.projectId])}>
+      <button type="button" class="sb-group" aria-expanded={!collapsed[g.projectId]} onclick={() => (collapsed[g.projectId] = !collapsed[g.projectId])}>
         <span class="chev" aria-hidden="true">{collapsed[g.projectId] ? '▸' : '▾'}</span>
-        <span class="gname">{g.name}</span>
-        <span class="count">{g.sessions.length}</span>
+        <span class="grow">{g.name}</span>
+        <span class="sb-count">{g.sessions.length}</span>
       </button>
       {#if !collapsed[g.projectId]}
         {#each g.sessions as s (s.id)}
@@ -38,11 +38,8 @@
 </div>
 
 <style>
-  .groups { flex: 1; min-height: 0; overflow: auto; padding: 12px 14px; }
-  .ghead { display: flex; align-items: center; gap: 6px; width: 100%; text-align: left; font: inherit; font-size: 14px; font-weight: 600; color: var(--fg-muted, #888); background: transparent; border: 0; padding: 14px 8px 8px; cursor: pointer; }
-  .gname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .chev { width: 10px; flex: none; }
-  .count { font-weight: 400; }
-  .dim { font-size: 14px; color: var(--fg-muted, #888); padding: 10px 14px; }
-  .empty { padding-left: 26px; opacity: 0.7; }
+  .groups { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 0 8px 10px; }
+  .groups section:first-child .sb-group { margin-top: 2px; }
+  .dim { font-size: 12.5px; color: var(--fg-muted); padding: 8px 12px; }
+  .empty { padding-left: 24px; opacity: 0.8; }
 </style>

@@ -130,6 +130,11 @@ export function startReviewSync(): () => void {
     if (next !== undefined) reviewSetActive(next);
   });
   const offSessions = sessions.subscribe(reviewSeed);
-  unsub = () => { off(); offLayout(); offSessions(); };
+  // Commit dilakukan di luar aplikasi: segarkan saat jendela kembali fokus.
+  const onFocus = () => {
+    for (const id of reviewSeen) void refreshReview(id);
+  };
+  window.addEventListener('focus', onFocus);
+  unsub = () => { off(); offLayout(); offSessions(); window.removeEventListener('focus', onFocus); };
   return stop;
 }
