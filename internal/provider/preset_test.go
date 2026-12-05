@@ -14,9 +14,9 @@ func withPreset(t *testing.T, spec PresetSpec) {
 }
 
 func TestLauncherPresetOverridesBinaryKeepsAutoFlag(t *testing.T) {
-	withPreset(t, PresetSpec{ProviderID: IDClaude, Binary: "claude-ac", Args: []string{claudeSkipPermissionsFlag, "--foo"}, Env: map[string]string{"AC_X": "1"}})
+	withPreset(t, PresetSpec{ProviderID: IDClaude, Binary: "preset-bin-fiktif", Args: []string{claudeSkipPermissionsFlag, "--foo"}, Env: map[string]string{"AC_X": "1"}})
 	cmd, args, env := Launcher{}.Command(session.SessionSpec{ProviderID: IDClaude, Preset: "p1", Cwd: t.TempDir()})
-	if cmd != "claude-ac" {
+	if cmd != "preset-bin-fiktif" {
 		t.Fatalf("cmd=%q", cmd)
 	}
 	n := 0
