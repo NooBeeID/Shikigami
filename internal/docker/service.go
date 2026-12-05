@@ -4,6 +4,7 @@ import (
 	"context"
 	"regexp"
 	"strconv"
+	"sync"
 	"time"
 )
 
@@ -133,8 +134,12 @@ func (s *Service) Logs(ctx context.Context, ref string, tail int) ([]string, err
 	cctx, cancel := context.WithTimeout(ctx, QueryTimeout)
 	defer cancel()
 	lines := []string{}
-	var mu lockedAppend
-	err := s.run.Stream(cctx, logArgs(ref, tail, false), func(l string) { lines = mu.add(lines, l) })
+	var mu sync.Mutex // onLine dipanggil serentak dari goroutine stdout dan stderr
+	err := s.run.Stream(cctx, logArgs(ref, tail, false), func(l string) {
+		mu.Lock()
+		lines = append(lines, l)
+		mu.Unlock()
+	})
 	if err != nil {
 		return nil, classify(err)
 	}

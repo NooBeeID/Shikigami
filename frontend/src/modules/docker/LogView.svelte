@@ -96,7 +96,7 @@
       if (ev.end) {
         loading = false;
         ended = ev.error ? ev.error.message : 'Stream log berakhir (container berhenti atau dihapus).';
-        if (ev.error && lines.length === 0 && pending.length === 0) err = ev.error;
+        if (ev.error) err = ev.error;
       }
     });
     followLogs(sid, cid, tl)

@@ -421,3 +421,24 @@ func TestCLIRunnerStreamCancelKillsProcess(t *testing.T) {
 		t.Fatal("Stream tidak berhenti setelah cancel (proses bocor)")
 	}
 }
+
+func TestLogsConcurrentCallbacksKeepAllLines(t *testing.T) {
+	f := &fakeRunner{streamFn: func(ctx context.Context, args []string, on func(string)) error {
+		var wg sync.WaitGroup
+		for g := 0; g < 2; g++ {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				for i := 0; i < 2000; i++ {
+					on("x")
+				}
+			}()
+		}
+		wg.Wait()
+		return nil
+	}}
+	l, err := NewService(f).Logs(context.Background(), "web", 0)
+	if err != nil || len(l) != 4000 {
+		t.Fatalf("len=%d err=%v", len(l), err)
+	}
+}

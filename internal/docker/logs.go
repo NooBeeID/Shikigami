@@ -9,15 +9,6 @@ import (
 	"time"
 )
 
-// lockedAppend melindungi append dari dua goroutine pembaca (stdout/stderr).
-type lockedAppend struct{ mu sync.Mutex }
-
-func (l *lockedAppend) add(dst []string, s string) []string {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	return append(dst, s)
-}
-
 // Publisher dipenuhi *ipc.Server.
 type Publisher interface {
 	Publish(topic string, payload any)
