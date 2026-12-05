@@ -1,11 +1,10 @@
 name: Release
 
-# Push tag v* -> build paket Windows (zip) dan macOS (dmg) lalu unggah ke satu GitHub Release.
-# Jalankan manual (workflow_dispatch) untuk uji build saja: hasilnya hanya artifact, tanpa release.
+# Hanya jalan saat tag v* dipush: build paket Windows (zip) dan macOS (dmg),
+# lalu unggah keduanya ke satu GitHub Release.
 on:
   push:
     tags: ["v*"]
-  workflow_dispatch:
 
 permissions:
   contents: read
@@ -26,8 +25,7 @@ jobs:
       - name: Tentukan versi
         shell: bash
         run: |
-          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then v="${GITHUB_REF_NAME#v}"; else v="dev-${GITHUB_SHA::7}"; fi
-          echo "VERSION=$v" >> "$GITHUB_ENV"
+          echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
       - name: Build paket Windows
         shell: pwsh
         run: ./scripts/package-windows.ps1 -Version $env:VERSION
@@ -53,8 +51,7 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - name: Tentukan versi
         run: |
-          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then v="${GITHUB_REF_NAME#v}"; else v="dev-${GITHUB_SHA::7}"; fi
-          echo "VERSION=$v" >> "$GITHUB_ENV"
+          echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
       - name: Build dmg
         run: make dist-mac VERSION="$VERSION"
       - uses: actions/upload-artifact@v4
@@ -66,7 +63,6 @@ jobs:
           if-no-files-found: error
 
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
     needs: [windows, macos]
     runs-on: ubuntu-latest
     permissions:
