@@ -60,7 +60,7 @@
       name: name.trim(),
       kind,
       host: host.trim(),
-      port: port.trim() ? Number(port) : 0,
+      port: String(port ?? '').trim() ? Number(port) : 0, // input type=number mengisi angka, bukan string
       user: user.trim(),
       password,
       database: database.trim(),
