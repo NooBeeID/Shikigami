@@ -34,9 +34,9 @@ export function masterOf(thread: Thread): Participant | undefined {
   return thread.participants.find((p) => p.role === 'master');
 }
 
-export function participantSub(p: Participant, projectName: string, categoryNames: Record<string, string>): string {
+export function participantSub(p: Participant, projectName: string, categoryNames: Record<string, string>, presetName = ''): string {
   if (!p.agentName) return [p.role, projectName].filter(Boolean).join(' · ');
-  return [p.role, projectName, p.agentName, categoryLabel(categoryNames, p.category ?? ''), p.model].filter(Boolean).join(' · ');
+  return [p.role, projectName, p.agentName, categoryLabel(categoryNames, p.category ?? ''), presetName, p.model].filter(Boolean).join(' · ');
 }
 
 let cleanup: (() => void) | null = null;
