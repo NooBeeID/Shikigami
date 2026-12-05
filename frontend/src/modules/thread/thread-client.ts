@@ -37,6 +37,7 @@ function normParticipant(p: Participant): Participant {
     agentName: typeof p.agentName === 'string' ? p.agentName : undefined,
     category: typeof p.category === 'string' ? p.category : undefined,
     providerId: typeof p.providerId === 'string' ? p.providerId : undefined,
+    presetId: typeof p.presetId === 'string' ? p.presetId : undefined,
     model: typeof p.model === 'string' ? p.model : undefined,
   };
 }

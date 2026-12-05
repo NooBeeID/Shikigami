@@ -4,6 +4,7 @@
   import type { Participant, Thread } from '../types';
   import { agentCategories, participantSub } from '../thread-agents';
   import { openParticipantTerminal } from './terminal';
+  import { presets } from '../../../lib/stores/presets';
 
   let { participant, thread, projectName }: { participant: Participant; thread: Thread; projectName: string } = $props();
 
@@ -16,7 +17,8 @@
   );
   let categoryNames = $state<Record<string, string>>({});
   $effect(() => agentCategories.subscribe((v) => (categoryNames = v)));
-  const sub = $derived(participantSub(participant, projectName, categoryNames));
+  const presetName = $derived(participant.presetId ? $presets.find((x) => x.id === participant.presetId)?.name ?? '' : '');
+  const sub = $derived(participantSub(participant, projectName, categoryNames, presetName));
 </script>
 
 <button type="button" class="row" title="Buka terminal" onclick={() => openParticipantTerminal(participant, thread)}>

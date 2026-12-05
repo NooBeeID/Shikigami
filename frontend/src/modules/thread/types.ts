@@ -6,7 +6,7 @@ export type ThreadKind = 'message' | 'system' | 'activity';
 export interface Participant {
   sessionId: string; projectId: string; role: ThreadRole; name: string; dead?: boolean; previousSessionIds?: string[];
   // agentId.. ditambah epic global-agents-ticket-03 (semua opsional; thread lama tanpa field ini).
-  agentId?: string; agentName?: string; category?: string; providerId?: string; model?: string;
+  agentId?: string; presetId?: string; agentName?: string; category?: string; providerId?: string; model?: string;
 }
 export interface Thread {
   id: string; workspaceId: string; title: string; goal: string; state: ThreadState;

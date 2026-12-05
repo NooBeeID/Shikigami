@@ -2,12 +2,16 @@
   import ThreadSlot from './ThreadSlot.svelte';
   import { masterOf } from './thread-agents';
   import type { Thread } from './types';
+  import { presets } from '../../lib/stores/presets';
 
   let { thread }: { thread: Thread } = $props();
   const closed = $derived(thread.state === 'closed');
   const master = $derived(masterOf(thread));
+  const presetLabel = $derived(master?.presetId ? $presets.find((x) => x.id === master.presetId)?.name : undefined);
   const masterInfo = $derived(
-    master ? [master.agentName, master.providerId, master.model].filter(Boolean).join(' · ') : '',
+    master
+      ? [master.agentName, presetLabel ?? master.providerId, master.model].filter(Boolean).join(' · ')
+      : '',
   );
 </script>
 
