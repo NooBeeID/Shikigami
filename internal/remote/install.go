@@ -57,6 +57,9 @@ func parseUname(s string) (goos, goarch string, ok bool) {
 }
 
 func mapArch(a string) (string, bool) {
+	// OpenSSH Windows membungkus perintah dengan quote, sehingga echo di cmd bisa
+	// menghasilkan `AMD64"`. Buang quote dan spasi di sekitar nilai.
+	a = strings.Trim(strings.TrimSpace(a), "\"' \t\r\n")
 	switch strings.ToLower(a) {
 	case "x86_64", "amd64":
 		return "amd64", true

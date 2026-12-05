@@ -114,3 +114,15 @@ func TestParseUname(t *testing.T) {
 		}
 	}
 }
+
+func TestMapArchWindowsQuoted(t *testing.T) {
+	for in, want := range map[string]string{`AMD64"`: "amd64", `"ARM64"`: "arm64", "AMD64\r\n": "amd64", "x86_64": "amd64"} {
+		got, ok := mapArch(in)
+		if !ok || got != want {
+			t.Errorf("mapArch(%q) = %q, %v; want %q", in, got, ok, want)
+		}
+	}
+	if _, ok := mapArch(`x86"`); ok {
+		t.Error("x86 seharusnya tidak dikenali")
+	}
+}
