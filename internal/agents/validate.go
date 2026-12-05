@@ -98,3 +98,22 @@ func (s *Store) validateProvider(providerID, categoryID string) error {
 	}
 	return nil
 }
+
+// validatePreset memeriksa launch preset agent: harus ada dan berbasis provider yang sama
+// dengan provider agent (preset hanya mengganti binary/argumen/env, bukan jenis provider).
+func validatePreset(presetID, providerID string) error {
+	if presetID == "" {
+		return nil
+	}
+	if PresetLookup == nil {
+		return errors.New("launch preset tidak tersedia")
+	}
+	base, ok := PresetLookup(presetID)
+	if !ok {
+		return fmt.Errorf("preset %q tidak ditemukan", presetID)
+	}
+	if base != providerID {
+		return fmt.Errorf("preset %q berbasis %s, tidak cocok dengan provider agent (%s)", presetID, base, providerID)
+	}
+	return nil
+}

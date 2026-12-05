@@ -312,10 +312,16 @@ func (r *Recovery) ensureAlive(threadID string, ids []string) (map[string]string
 }
 
 // recoveryProvider memvalidasi provider tercatat: terdaftar dan tersedia. Tanpa fallback.
-func recoveryProvider(id string) (provider.Provider, error) {
+func recoveryProvider(id, presetID string) (provider.Provider, error) {
 	p, ok := provider.Get(id)
 	if !ok {
 		return nil, fmt.Errorf("provider tercatat %q tidak terdaftar", id)
+	}
+	if presetID != "" {
+		if _, err := provider.ValidatePreset(presetID); err != nil {
+			return nil, fmt.Errorf("preset tercatat tidak bisa dipakai: %v", err)
+		}
+		return p, nil
 	}
 	if _, err := p.Available(); err != nil {
 		return nil, fmt.Errorf("provider tercatat %q tidak tersedia: %v", id, err)
@@ -395,7 +401,7 @@ func (r *Recovery) respawnOne(t Thread, projects []ProjectInfo, old Participant)
 		var prov provider.Provider
 		var err error
 		if old.ProviderID != "" {
-			prov, err = recoveryProvider(old.ProviderID)
+			prov, err = recoveryProvider(old.ProviderID, old.PresetID)
 			model = old.Model
 		} else {
 			prov, err = resolveMasterProvider()
@@ -414,7 +420,7 @@ func (r *Recovery) respawnOne(t Thread, projects []ProjectInfo, old Participant)
 		var prov provider.Provider
 		var err error
 		if old.ProviderID != "" {
-			prov, err = recoveryProvider(old.ProviderID)
+			prov, err = recoveryProvider(old.ProviderID, old.PresetID)
 			model = old.Model
 		} else {
 			prov, err = spawnResolveProvider()
@@ -449,6 +455,7 @@ func (r *Recovery) respawnOne(t Thread, projects []ProjectInfo, old Participant)
 		Cwd:         cwd,
 		ProviderID:  providerID,
 		Model:       model,
+		Preset:      old.PresetID,
 	})
 	if err != nil {
 		return fail(fmt.Errorf("buat sesi: %w", err))

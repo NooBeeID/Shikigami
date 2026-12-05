@@ -1,6 +1,7 @@
 <script lang="ts">
   import Modal from '../Modal.svelte';
   import { providers, loadProviders } from '../../../lib/stores/providers';
+  import { presets, loadPresets } from '../../../lib/stores/presets';
   import { upsertAgent, type Agent } from './client';
   import { loadAgents } from './store';
 
@@ -14,6 +15,7 @@
   let name = $state('');
   let providerId = $state('');
   let model = $state('');
+  let presetId = $state('');
   let isDefault = $state(false);
   let saving = $state(false);
   let error = $state<string | null>(null);
@@ -35,6 +37,9 @@
     const p = $providers.find((x) => x.id === agent.providerId);
     return `${p?.name ?? agent.providerId} (tidak valid untuk kategori ini)`;
   });
+  // Preset hanya boleh yang berbasis provider terpilih (preset tidak mengganti jenis provider).
+  const presetOptions = $derived($presets.filter((p) => p.provider === providerId));
+  const stalePreset = $derived(presetId !== '' && !presetOptions.some((p) => p.id === presetId));
   const providerValid = $derived(filtered.some((p) => p.id === providerId));
   const nameInvalid = $derived(submitted && name.trim() === '');
   const canSave = $derived(!saving && filtered.length > 0 && providerValid);
@@ -44,10 +49,12 @@
     name = agent?.name ?? '';
     providerId = agent?.providerId ?? '';
     model = agent?.model ?? '';
+    presetId = agent?.presetId ?? '';
     isDefault = agent?.isDefault ?? false;
     error = null;
     submitted = false;
     saving = false;
+    if ($presets.length === 0) loadPresets().catch(() => {});
     if ($providers.length === 0) {
       loadProviders().catch((e) => {
         error = e instanceof Error ? e.message : String(e);
@@ -65,7 +72,7 @@
     e.preventDefault();
     if (saving) return;
     submitted = true;
-    if (name.trim() === '' || !canSave) return;
+    if (name.trim() === '' || !canSave || stalePreset) return;
     saving = true;
     error = null;
     try {
@@ -75,6 +82,7 @@
         categoryId,
         providerId,
         model: model.trim(),
+        presetId,
         isDefault,
       });
       await loadAgents();
@@ -107,7 +115,7 @@
     {#if filtered.length === 0}
       <div class="muted">Tidak ada provider yang tersedia untuk kategori ini.</div>
     {:else}
-      <select id="agent-form-provider" bind:value={providerId}>
+      <select id="agent-form-provider" bind:value={providerId} onchange={() => (presetId = '')}>
         {#if staleProvider && agent}
           <option value={agent.providerId}>{staleLabel}</option>
         {/if}
@@ -130,6 +138,23 @@
       placeholder="default provider"
       bind:value={model}
     />
+
+    <label for="agent-form-preset">Preset peluncuran</label>
+    <select id="agent-form-preset" bind:value={presetId}>
+      <option value="">Bawaan provider</option>
+      {#each presetOptions as p (p.id)}
+        <option value={p.id}>{p.name}</option>
+      {/each}
+      {#if stalePreset}
+        <option value={presetId}>(preset tidak ditemukan)</option>
+      {/if}
+    </select>
+    <div class="muted">
+      Dipakai saat agent diluncurkan di thread, mis. untuk memakai akun Claude kantor. Atur preset di Pengaturan → Launch Preset.
+    </div>
+    {#if stalePreset}
+      <div class="error" role="alert">Preset ini tidak cocok dengan provider atau sudah dihapus. Pilih preset lain.</div>
+    {/if}
 
     <label class="check" for="agent-form-default">
       <input id="agent-form-default" type="checkbox" bind:checked={isDefault} />

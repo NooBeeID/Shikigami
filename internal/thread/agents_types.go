@@ -75,7 +75,12 @@ func agentProvider(a agents.Agent) (provider.Provider, error) {
 	if !ok {
 		return nil, fmt.Errorf("agent %s: provider %q tidak terdaftar", a.Name, a.ProviderID)
 	}
-	if _, err := p.Available(); err != nil {
+	if a.PresetID != "" {
+		// Preset bisa memakai binary lain (mis. claude-kantor): periksa preset, bukan binary bawaan.
+		if _, err := provider.ValidatePreset(a.PresetID); err != nil {
+			return nil, fmt.Errorf("agent %s: %v", a.Name, err)
+		}
+	} else if _, err := p.Available(); err != nil {
 		return nil, fmt.Errorf("agent %s: provider %q tidak tersedia: %v", a.Name, a.ProviderID, err)
 	}
 	if !p.Capabilities().MCP {

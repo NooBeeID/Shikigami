@@ -231,10 +231,12 @@ func (sp *Spawner) Spawn(ctx context.Context, threadID, projectQuery, brief stri
 	}
 
 	var (
-		prov  provider.Provider
-		model string
+		prov   provider.Provider
+		model  string
+		preset string
 	)
 	if ag.HasAgent {
+		preset = ag.Agent.PresetID
 		prov, err = agentProvider(ag.Agent)
 		model = ag.Agent.Model
 	} else {
@@ -318,6 +320,7 @@ func (sp *Spawner) Spawn(ctx context.Context, threadID, projectQuery, brief stri
 		Cwd:         wt.Path,
 		ProviderID:  prov.ID(),
 		Model:       model,
+		Preset:      preset,
 	})
 	if err != nil {
 		return SpawnResult{}, rollback(err)
@@ -339,6 +342,7 @@ func (sp *Spawner) Spawn(ctx context.Context, threadID, projectQuery, brief stri
 	role := PeerRole{}
 	sysMsg := "master men-spawn " + project.Name
 	if ag.HasAgent {
+		part.PresetID = ag.Agent.PresetID
 		part.AgentID = ag.Agent.ID
 		part.AgentName = ag.Agent.Name
 		part.Category = ag.Category.ID

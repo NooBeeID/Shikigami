@@ -1,6 +1,7 @@
 package main
 
 import (
+	"github.com/NooBeeID/shikigami/internal/agents"
 	"github.com/NooBeeID/shikigami/internal/ipc"
 	"github.com/NooBeeID/shikigami/internal/launchpreset"
 	"github.com/NooBeeID/shikigami/internal/provider"
@@ -13,6 +14,13 @@ func init() {
 		d.Provide("presets.store", store)
 		launchpreset.RegisterIPC(srv, store)
 		session.PresetGuard = provider.ValidatePreset
+		agents.PresetLookup = func(id string) (string, bool) {
+			p, err := store.Get(id)
+			if err != nil {
+				return "", false
+			}
+			return p.Provider, true
+		}
 		provider.SetPresetSource(func(id string) (provider.PresetSpec, bool) {
 			p, err := store.Get(id)
 			if err != nil {

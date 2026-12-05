@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { providers, loadProviders } from '../../../lib/stores/providers';
+  import { presets, loadPresets } from '../../../lib/stores/presets';
   import { deleteAgent, setDefaultAgent, upsertCategory, type Agent, type Category } from './client';
   import {
     agents,
@@ -20,6 +21,7 @@
   onMount(() => {
     void loadAgents();
     void loadProviders().catch(() => {});
+    void loadPresets().catch(() => {});
     const stop = startAgentsSync();
     return stop;
   });
@@ -201,7 +203,7 @@
                       {/if}
                     </div>
                     <div class="muted small">
-                      {providerName(a.providerId)} · {a.model || 'default provider'}
+                      {providerName(a.providerId)} · {a.model || 'default provider'}{#if a.presetId}{' · ' + ($presets.find((x) => x.id === a.presetId)?.name ?? 'preset hilang')}{/if}
                     </div>
                   </div>
                   <div class="row-actions">
