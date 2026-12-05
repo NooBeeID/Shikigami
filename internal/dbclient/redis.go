@@ -498,6 +498,18 @@ func (d *redisDriver) Query(ctx context.Context, req QueryReq, limit int) (*Resu
 			}
 		}
 	}
+	// Perintah memblokir (BLPOP, XREAD BLOCK, ...) tidak berhenti hanya karena ctx dibatalkan:
+	// go-redis menunggu balasan sampai ReadTimeout. Jalankan di klien khusus sekali pakai
+	// lalu tutup saat ctx selesai, sehingga pembacaan yang tertahan benar-benar terputus.
+	qo, err := d.options(db)
+	if err != nil {
+		return nil, err
+	}
+	qo.PoolSize = 1
+	qc := redis.NewClient(qo)
+	stop := context.AfterFunc(ctx, func() { qc.Close() })
+	defer func() { stop(); qc.Close() }()
+
 	bud := newBudget()
 	entries := make([]RedisEntry, 0, len(cmds))
 	res := &Result{Kind: "redis"}
@@ -507,7 +519,7 @@ func (d *redisDriver) Query(ctx context.Context, req QueryReq, limit int) (*Resu
 			args[i] = s
 		}
 		t0 := time.Now()
-		v, err := c.Do(ctx, args...).Result()
+		v, err := qc.Do(ctx, args...).Result()
 		e := RedisEntry{Command: redisDisplay(a), DurationMs: time.Since(t0).Milliseconds()}
 		switch {
 		case err == nil:
