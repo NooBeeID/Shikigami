@@ -2,6 +2,9 @@ package provider
 
 import (
 	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
 	"sync"
@@ -151,6 +154,7 @@ func (Launcher) Command(s session.SessionSpec) (string, []string, []string) {
 		if p.ID() == IDShell {
 			args = append([]string(nil), preset.Args...) // argumen login shell bawaan tidak berlaku untuk binary lain
 		}
+		cmd, args = resolveWindowsScript(cmd, args)
 	}
 
 	env := make([]string, 0, 64+len(s.Env)+len(ctx.Env)+len(extra))
@@ -179,4 +183,28 @@ func envList(m map[string]string) []string {
 		out = append(out, k+"="+m[k])
 	}
 	return out
+}
+
+// resolveWindowsScript membuat binary preset bisa diluncurkan lewat CreateProcess/ConPTY di
+// Windows. CreateProcess hanya menambahkan ".exe" dan tidak menjalankan skrip, sehingga
+// "claude-ac" yang sebenarnya claude-ac.cmd (shim npm/pnpm/dll.) gagal dengan "file tidak
+// ditemukan". Di sini nama dicari lewat PATH+PATHEXT; .cmd/.bat dijalankan lewat cmd.exe.
+// Di OS lain atau bila tidak ditemukan, nilai dikembalikan apa adanya.
+func resolveWindowsScript(cmd string, args []string) (string, []string) {
+	if runtime.GOOS != "windows" {
+		return cmd, args
+	}
+	full, err := exec.LookPath(cmd)
+	if err != nil {
+		return cmd, args
+	}
+	switch strings.ToLower(filepath.Ext(full)) {
+	case ".cmd", ".bat":
+		comspec := os.Getenv("ComSpec")
+		if comspec == "" {
+			comspec = "cmd.exe"
+		}
+		return comspec, append([]string{"/d", "/c", full}, args...)
+	}
+	return full, args
 }
