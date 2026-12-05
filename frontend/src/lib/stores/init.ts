@@ -2,6 +2,7 @@ import { writable, type Writable } from 'svelte/store';
 import { call, onEvent } from '../ipc';
 import { loadWorkspaces } from './workspaces';
 import { loadProviders } from './providers';
+import { loadPresets } from './presets';
 import { loadSessions, sessions } from './sessions';
 
 export const connection: Writable<{ state: 'connecting' | 'ok' | 'error'; message: string }> =
@@ -20,6 +21,7 @@ export async function initStores(): Promise<() => void> {
   // Hanya ping yang menentukan error koneksi; method yang belum ada diabaikan.
   try { await loadWorkspaces(); } catch { /* daemon belum punya workspace.* */ }
   try { await loadProviders(); } catch { /* daemon belum punya provider.list */ }
+  try { await loadPresets(); } catch { /* daemon belum punya presets.* */ }
   try { await loadSessions(); } catch { /* abaikan */ }
 
   const off1 = onEvent('session.exit', (_t, p) => {
@@ -39,9 +41,14 @@ export async function initStores(): Promise<() => void> {
     void loadWorkspaces().catch(() => {});
   });
 
+  const off3 = onEvent('presets.changed', () => {
+    void loadPresets().catch(() => {});
+  });
+
   connection.set({ state: 'ok', message: '' });
   return () => {
     off1();
     off2();
+    off3();
   };
 }

@@ -145,6 +145,7 @@ func (m *Manager) Create(spec SessionSpec) (*Session, error) {
 			ProjectID:   spec.ProjectID,
 			Cwd:         spec.Cwd,
 			ProviderID:  spec.ProviderID,
+			PresetID:    spec.Preset,
 			Status:      StatusRunning,
 			CreatedAt:   time.Now(),
 		},

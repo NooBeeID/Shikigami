@@ -14,6 +14,7 @@ type createParams struct {
 	ProjectID   string   `json:"projectId"`
 	Cwd         string   `json:"cwd"`
 	ProviderID  string   `json:"providerId"`
+	PresetID    string   `json:"presetId"`
 	Cols        uint16   `json:"cols"`
 	Rows        uint16   `json:"rows"`
 	Env         []string `json:"env"`
@@ -77,7 +78,16 @@ func RegisterIPC(srv *ipc.Server, m *Manager) {
 		if err := decodeParams(params, &p); err != nil {
 			return nil, err
 		}
-		if CreateGuard != nil {
+		if p.PresetID != "" {
+			if PresetGuard == nil {
+				return nil, ipc.NewError(ipc.ErrInvalid, "launch preset tidak tersedia")
+			}
+			providerID, err := PresetGuard(p.PresetID)
+			if err != nil {
+				return nil, err
+			}
+			p.ProviderID = providerID
+		} else if CreateGuard != nil {
 			if err := CreateGuard(p.ProviderID); err != nil {
 				return nil, err
 			}
@@ -87,6 +97,7 @@ func RegisterIPC(srv *ipc.Server, m *Manager) {
 			ProjectID:   p.ProjectID,
 			Cwd:         p.Cwd,
 			ProviderID:  p.ProviderID,
+			Preset:      p.PresetID,
 			Cols:        p.Cols,
 			Rows:        p.Rows,
 			Env:         p.Env,
@@ -176,3 +187,7 @@ func RegisterIPC(srv *ipc.Server, m *Manager) {
 // CreateGuard, bila non-nil, dipanggil oleh session.create sebelum Manager.Create.
 // Error dikembalikan apa adanya ke klien (boleh *ipc.Error). Dipasang saat wiring, sebelum Serve.
 var CreateGuard func(providerID string) error
+
+// PresetGuard, bila non-nil, dipanggil oleh session.create bila presetId diisi: memeriksa
+// preset dan mengembalikan ID provider dasarnya (menggantikan providerId dari klien).
+var PresetGuard func(presetID string) (providerID string, err error)

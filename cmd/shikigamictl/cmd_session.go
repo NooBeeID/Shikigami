@@ -61,6 +61,7 @@ func sessionNew(ctx context.Context, c *ipc.Client, args []string) error {
 	ws := fs.String("workspace", "", "ID workspace")
 	proj := fs.String("project", "", "ID project")
 	prov := fs.String("provider", "", "ID provider")
+	preset := fs.String("preset", "", "ID launch preset (menggantikan --provider)")
 	cols := fs.Int("cols", 0, "jumlah kolom")
 	rows := fs.Int("rows", 0, "jumlah baris")
 	if err := fs.Parse(args); err != nil {
@@ -81,6 +82,9 @@ func sessionNew(ctx context.Context, c *ipc.Client, args []string) error {
 	}
 	if *prov != "" {
 		params["providerId"] = *prov
+	}
+	if *preset != "" {
+		params["presetId"] = *preset
 	}
 	if *cols > 0 {
 		params["cols"] = *cols

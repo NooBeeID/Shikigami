@@ -130,9 +130,28 @@ func (Launcher) Command(s session.SessionSpec) (string, []string, []string) {
 		Env:        map[string]string{},
 		MCPServers: map[string]any{},
 	}
+	var preset PresetSpec
+	hasPreset := false
+	if s.Preset != "" {
+		preset, hasPreset = lookupPreset(s.Preset)
+	}
+	if hasPreset {
+		// Argumen preset masuk lebih dulu agar flag otomatis provider (mis. skip-permissions)
+		// tidak digandakan dan contribution melihat argumen yang sebenarnya.
+		ctx.Args = append(ctx.Args, preset.Args...)
+		for k, v := range preset.Env {
+			ctx.Env[k] = v
+		}
+	}
 	applyContributions(ctx)
 	// Pengecekan binary tidak dilakukan di sini (Command tidak punya error); itu tugas Validate di provider-ipc.
 	cmd, args, extra := p.Command(ctx)
+	if hasPreset && preset.Binary != "" {
+		cmd = preset.Binary
+		if p.ID() == IDShell {
+			args = append([]string(nil), preset.Args...) // argumen login shell bawaan tidak berlaku untuk binary lain
+		}
+	}
 
 	env := make([]string, 0, 64+len(s.Env)+len(ctx.Env)+len(extra))
 	env = append(env, os.Environ()...)

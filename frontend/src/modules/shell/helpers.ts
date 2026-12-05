@@ -4,6 +4,7 @@ import { activeTab, findLeaf, findTab } from '../layout/model';
 import {
   sessions,
   providers,
+  presets,
   activeWorkspaceId,
   selectProject,
   createSession,
@@ -45,6 +46,8 @@ export function sessionTitle(sessionId: string): string {
   if (r) return r.tab.title;
   const s = get(sessions).find((x) => x.id === sessionId);
   if (!s) return sessionId.slice(0, 6);
+  const presetName = s.presetId ? get(presets).find((p) => p.id === s.presetId)?.name : undefined;
+  if (presetName) return presetName;
   return get(providers).find((p) => p.id === s.providerId)?.name ?? s.providerId;
 }
 
@@ -82,11 +85,18 @@ export function openFilePane(a: { projectId: string; filePath: string; workspace
   return refOfPane(paneId) ?? { paneId, tabId: '' };
 }
 
-export async function createAndOpenSession(providerId: string, projectId?: string): Promise<Session> {
+export async function createAndOpenSession(providerId: string, projectId?: string, presetId?: string): Promise<Session> {
   if (projectId) selectProject(projectId);
-  const s = await createSession(providerId);
+  const s = await createSession(providerId, presetId);
   focusOrOpenSession(s.id);
   return s;
+}
+
+/** Buka sesi baru dari launch preset (provider dasar diambil dari preset). */
+export function createAndOpenPreset(presetId: string, projectId?: string): Promise<Session> {
+  const preset = get(presets).find((p) => p.id === presetId);
+  if (!preset) return Promise.reject(new Error('Preset tidak ditemukan'));
+  return createAndOpenSession(preset.provider, projectId, preset.id);
 }
 
 export function openFolder(): void {

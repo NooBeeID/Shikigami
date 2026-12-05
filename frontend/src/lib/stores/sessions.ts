@@ -21,7 +21,7 @@ export async function loadSessions(): Promise<void> {
 }
 
 // FINAL(shell-layout)
-export async function createSession(providerId: string): Promise<Session> {
+export async function createSession(providerId: string, presetId?: string): Promise<Session> {
   const workspaceId = get(activeWorkspaceId);
   const project = get(activeProject);
   if (!workspaceId || !project) throw new Error('Tambah project dulu');
@@ -30,6 +30,7 @@ export async function createSession(providerId: string): Promise<Session> {
     projectId: project.id,
     cwd: project.path,
     providerId,
+    ...(presetId ? { presetId } : {}),
   });
   sessions.update((l) => (l.some((x) => x.id === s.id) ? l : [...l, s]));
   return s;

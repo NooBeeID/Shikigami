@@ -2,8 +2,8 @@ import { onMenuEvent } from '../appmenu';
 import { isMac, matchMod } from '../../lib/platform';
 import { get } from 'svelte/store';
 import { toggleLeft, toggleRight } from '../../lib/stores/shell';
-import { activeProjectId } from '../../lib/stores';
-import { createAndOpenSession, openFolder } from './helpers';
+import { activeProjectId, presets, PRESET_SHORTCUT_MAX } from '../../lib/stores';
+import { createAndOpenPreset, createAndOpenSession, openFolder } from './helpers';
 import { openNewSessionPicker } from './picker';
 
 const DEDUPE_MS = 250;
@@ -66,7 +66,31 @@ export function installShellShortcuts(): () => void {
   };
   window.addEventListener('keydown', onNewSession, true);
 
+  // ⌥⌘1..9 (Windows: Ctrl+Shift+Alt+1..9) = sesi baru dari launch preset ke-n, urut seperti di Settings.
+  let presetInflight = false;
+  const onPreset = (e: KeyboardEvent) => {
+    const m = /^Digit([1-9])$/.exec(e.code);
+    if (!m || !matchMod(e, e.code, 'alt')) return;
+    const preset = get(presets)[Number(m[1]) - 1];
+    if (Number(m[1]) > PRESET_SHORTCUT_MAX || !preset) return;
+    if (isBlockedTarget(e.target)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.repeat || presetInflight) return;
+    const projectId = get(activeProjectId);
+    if (!projectId) {
+      openFolder();
+      return;
+    }
+    presetInflight = true;
+    createAndOpenPreset(preset.id, projectId)
+      .catch((err) => console.error('[shell] gagal membuat sesi dari preset:', err))
+      .finally(() => { presetInflight = false; });
+  };
+  window.addEventListener('keydown', onPreset, true);
+
   return () => {
+    window.removeEventListener('keydown', onPreset, true);
     window.removeEventListener('keydown', onNewSession, true);
     offLeft();
     offRight();

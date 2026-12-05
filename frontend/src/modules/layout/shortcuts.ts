@@ -24,6 +24,8 @@ export async function splitPaneWithNewSession(
   if (!get(activeWorkspace)) return;
   const providerId =
     src.provider ?? get(sessions).find((s) => s.id === src.sessionId)?.providerId;
+  // Split dari sesi ber-preset memakai preset yang sama (binary/argumen/env tetap).
+  const presetId = get(sessions).find((s) => s.id === src.sessionId)?.presetId;
   if (!providerId) {
     console.error('[layout] provider pane tidak diketahui');
     return;
@@ -39,10 +41,11 @@ export async function splitPaneWithNewSession(
         projectId: project.id,
         cwd: project.path,
         providerId,
+        ...(presetId ? { presetId } : {}),
       });
       sessions.update((l) => (l.some((x) => x.id === s.id) ? l : [...l, s]));
     } else {
-      s = await createSession(providerId);
+      s = await createSession(providerId, presetId);
     }
     const nl: NewLeaf = {
       kind: 'terminal',
