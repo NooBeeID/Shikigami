@@ -262,14 +262,16 @@ func (d *pgDriver) Query(ctx context.Context, req QueryReq, limit int) (*Result,
 		res.Columns[i] = Column{Name: fd.Name, Type: name}
 	}
 	bud := newBudget()
+	capped := false
 	selfCancel := false
 	total := 0
 	for rows.Next() {
 		total++
-		if res.Truncated {
+		if capped {
 			continue // mode tulis: kuras sisa agar pernyataan tuntas
 		}
 		if total > limit || bud.exhausted() {
+			capped = true
 			res.Truncated = true
 			res.TruncReason = fmt.Sprintf("hasil dipotong pada %d baris", len(res.Rows))
 			if bud.exhausted() {
