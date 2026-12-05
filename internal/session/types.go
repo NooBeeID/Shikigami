@@ -21,7 +21,8 @@ type Session struct {
 	WorkspaceID string    `json:"workspaceId"` // string opak, boleh kosong
 	ProjectID   string    `json:"projectId"`   // string opak, boleh kosong
 	Cwd         string    `json:"cwd"`
-	ProviderID  string    `json:"providerId"` // default "shell"
+	ProviderID  string    `json:"providerId"`         // default "shell"
+	PresetID    string    `json:"presetId,omitempty"` // launch preset yang dipakai, bila ada
 	Status      Status    `json:"status"`
 	CreatedAt   time.Time `json:"createdAt"`          // RFC3339 di JSON
 	ExitCode    *int      `json:"exitCode,omitempty"` // terisi saat exited
@@ -32,6 +33,9 @@ type SessionSpec struct {
 	WorkspaceID, ProjectID, Cwd, ProviderID string
 	Cols, Rows                              uint16
 	Env                                     []string
+	// Preset adalah ID launch preset (kosong = tanpa preset); ProviderID sudah diisi
+	// dengan provider dasar preset oleh session.create.
+	Preset string
 	// Model adalah nama model untuk provider; kosong = default provider.
 	// Nilai tidak divalidasi aplikasi (daftar model tidak dikenal); CLI provider
 	// yang menolaknya, dan keluar awal itu terlihat sebagai sesi exited

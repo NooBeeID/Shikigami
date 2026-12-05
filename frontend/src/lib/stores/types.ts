@@ -9,7 +9,7 @@ export interface Workspace {
 export type SessionStatus = 'running' | 'exited';
 export interface Session {
   id: string; workspaceId: string; projectId: string; cwd: string;
-  providerId: string; status: SessionStatus; createdAt: string; exitCode?: number;
+  providerId: string; presetId?: string; status: SessionStatus; createdAt: string; exitCode?: number;
 }
 
 export interface Provider {
