@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"time"
 	"unicode/utf16"
 )
 
@@ -178,27 +179,63 @@ func remoteHash(ctx context.Context, h Host, name string) string {
 	return strings.ToLower(out)
 }
 
-// upload menyalin satu berkas lokal ke ~/.shikigami/bin di server lewat stdin ssh.
+// upload menyalin satu berkas lokal ke ~/.shikigami/bin di server (Windows: scp; lainnya: stdin ssh).
 func upload(ctx context.Context, h Host, local, name string) error {
+	if h.IsWindows() {
+		return uploadWindows(ctx, h, local, name)
+	}
 	f, err := os.Open(local)
 	if err != nil {
 		return err
 	}
 	defer f.Close()
-	var cmd string
-	if h.IsWindows() {
-		bn := h.binaryName(name)
-		cmd = psCommand(fmt.Sprintf(
-			`$d=Join-Path $env:USERPROFILE '.shikigami\bin'; New-Item -ItemType Directory -Force $d | Out-Null; `+
-				`$t=Join-Path $d '%[1]s.new'; $in=[Console]::OpenStandardInput(); $o=[IO.File]::Create($t); `+
-				`$in.CopyTo($o); $o.Close(); Move-Item -Force $t (Join-Path $d '%[1]s')`, bn))
-	} else {
-		d := binDirUnix
-		cmd = fmt.Sprintf(`mkdir -p "%[1]s" && cat > "%[1]s/%[2]s.new" && chmod 755 "%[1]s/%[2]s.new" && mv -f "%[1]s/%[2]s.new" "%[1]s/%[2]s"`, d, name)
-	}
+	d := binDirUnix
+	cmd := fmt.Sprintf(`mkdir -p "%[1]s" && cat > "%[1]s/%[2]s.new" && chmod 755 "%[1]s/%[2]s.new" && mv -f "%[1]s/%[2]s.new" "%[1]s/%[2]s"`, d, name)
 	_, errs, err := run(ctx, h, cmd, f)
 	if err != nil {
 		return explain(h, fmt.Errorf("unggah %s gagal: %w", name, err), errs)
+	}
+	return nil
+}
+
+// uploadWindows mengunggah lewat scp: pipe stdin ke PowerShell di OpenSSH Windows bisa
+// macet di ratusan KB dan meninggalkan berkas .new terkunci. Bila scp tidak ada,
+// jatuh kembali ke pipe stdin.
+func uploadWindows(ctx context.Context, h Host, local, name string) error {
+	bn := h.binaryName(name)
+	if _, err := SCPBinary(); err != nil {
+		return uploadWindowsStdin(ctx, h, local, bn)
+	}
+	// Siapkan folder dan buang sisa unggahan lama (nama .new beda-beda tiap percobaan).
+	prep := psCommand(`$d=Join-Path $env:USERPROFILE '.shikigami\bin'; New-Item -ItemType Directory -Force $d | Out-Null; ` +
+		fmt.Sprintf(`Remove-Item (Join-Path $d '%s.*.new') -Force -ErrorAction SilentlyContinue`, bn))
+	if _, errs, err := run(ctx, h, prep, nil); err != nil {
+		return explain(h, fmt.Errorf("siapkan folder unggah gagal: %w", err), errs)
+	}
+	tmp := fmt.Sprintf("%s.%d.new", bn, time.Now().UnixNano())
+	if errs, err := scpTo(ctx, h, local, ".shikigami/bin/"+tmp); err != nil {
+		return explain(h, fmt.Errorf("unggah %s gagal: %w", name, err), errs)
+	}
+	mv := psCommand(fmt.Sprintf(`$d=Join-Path $env:USERPROFILE '.shikigami\bin'; Move-Item -Force (Join-Path $d '%s') (Join-Path $d '%s')`, tmp, bn))
+	if _, errs, err := run(ctx, h, mv, nil); err != nil {
+		return explain(h, fmt.Errorf("pasang %s gagal: %w", name, err), errs)
+	}
+	return nil
+}
+
+func uploadWindowsStdin(ctx context.Context, h Host, local, bn string) error {
+	f, err := os.Open(local)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	cmd := psCommand(fmt.Sprintf(
+		`$d=Join-Path $env:USERPROFILE '.shikigami\bin'; New-Item -ItemType Directory -Force $d | Out-Null; `+
+			`$t=Join-Path $d '%[1]s.new'; $in=[Console]::OpenStandardInput(); $o=[IO.File]::Create($t); `+
+			`$in.CopyTo($o); $o.Close(); Move-Item -Force $t (Join-Path $d '%[1]s')`, bn))
+	_, errs, err := run(ctx, h, cmd, f)
+	if err != nil {
+		return explain(h, fmt.Errorf("unggah %s gagal: %w", bn, err), errs)
 	}
 	return nil
 }
