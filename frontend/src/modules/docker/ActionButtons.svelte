@@ -45,11 +45,11 @@
     </span>
   {:else}
     {#if !running}
-      <button type="button" disabled={busy !== ''} title="Start" aria-label="Start" onclick={() => ask('start')}>{busy === 'start' ? '…' : '▶'}{#if !compact} Start{/if}</button>
+      <button type="button" disabled={busy !== ''} title="Start" aria-label="Start" onclick={() => ask('start')}>{busy === 'start' ? '…' : '▶'}{#if !compact}<span>Start</span>{/if}</button>
     {/if}
     {#if running}
-      <button type="button" disabled={busy !== ''} title="Stop" aria-label="Stop" onclick={() => ask('stop')}>{busy === 'stop' ? '…' : '■'}{#if !compact} Stop{/if}</button>
-      <button type="button" disabled={busy !== ''} title="Restart" aria-label="Restart" onclick={() => ask('restart')}>{busy === 'restart' ? '…' : '↻'}{#if !compact} Restart{/if}</button>
+      <button type="button" disabled={busy !== ''} title="Stop" aria-label="Stop" onclick={() => ask('stop')}>{busy === 'stop' ? '…' : '■'}{#if !compact}<span>Stop</span>{/if}</button>
+      <button type="button" disabled={busy !== ''} title="Restart" aria-label="Restart" onclick={() => ask('restart')}>{busy === 'restart' ? '…' : '↻'}{#if !compact}<span>Restart</span>{/if}</button>
     {/if}
   {/if}
 </span>
@@ -59,6 +59,7 @@
   button {
     background: var(--bg-elev, #222); color: var(--fg, #ddd); border: 1px solid var(--border, #333);
     border-radius: 4px; padding: 2px 8px; font-size: 12.5px; cursor: pointer; line-height: 1.4;
+    display: inline-flex; align-items: center; gap: 5px;
   }
   .compact button { padding: 0 6px; font-size: 12px; border-color: transparent; background: transparent; color: var(--fg-muted, #888); }
   button:hover:not(:disabled) { background: var(--bg-hover, #2c2c2c); color: var(--fg, #ddd); }
