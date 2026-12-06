@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/NooBeeID/shikigami/internal/platform"
 )
 
 const gitCleanTimeout = 5 * time.Second
@@ -16,6 +18,9 @@ func gitRun(cwd string, stdin []byte, args ...string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), gitCleanTimeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "git", append([]string{"-C", cwd}, args...)...)
+	// Daemon berjalan tanpa konsol (DETACHED_PROCESS); tanpa ini Windows membuka
+	// jendela konsol kosong yang berkedip tiap git dipanggil.
+	platform.HideWindow(cmd)
 	if stdin != nil {
 		cmd.Stdin = bytes.NewReader(stdin)
 	}
