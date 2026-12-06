@@ -363,6 +363,16 @@ func (e *Engine) Apply(idOrToken, event string, payload map[string]any) error {
 		if hookCapable(state) {
 			stopTimerLocked(state)
 		}
+		if event == HookSessionStart {
+			// Agent yang baru start menunggu input, bukan bekerja. Status running dari
+			// SessionStart tanpa Stop sesudahnya membuat sesi dianggap sibuk selamanya
+			// (timer output dimatikan untuk sesi berhooks), sehingga pesan dari master
+			// tertahan sampai user mengetik sesuatu. "compact" terjadi di tengah kerja,
+			// dan hook yang telat tiba setelah prompt pertama tidak boleh menimpa running.
+			if src, _ := payload["source"].(string); src != "compact" && state.submits == 0 {
+				st = StatusIdle
+			}
+		}
 	}
 	e.mu.Unlock()
 	e.Set(id, st, SourceHook, event)

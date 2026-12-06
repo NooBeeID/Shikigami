@@ -42,3 +42,38 @@ func TestPromptSubmitsUnreliableWithoutHooks(t *testing.T) {
 		t.Fatal("sesi tanpa token seharusnya tidak reliable")
 	}
 }
+
+// Agent yang baru start (SessionStart tanpa prompt) menunggu input: harus idle agar
+// antrean pesan thread bisa terkirim tanpa user mengetik dulu.
+func TestSessionStartLeavesFreshSessionIdle(t *testing.T) {
+	e := newListenerEngine()
+	e.RegisterLaunch(LaunchInfo{Token: "tok", WorkspaceID: "ws1", ProviderID: "claude"})
+
+	_ = e.Apply("s1", HookUserPromptSubmit, nil)
+	if st, _ := e.Get("s1"); st.Status != StatusRunning {
+		t.Fatalf("setelah prompt: %s, want running", st.Status)
+	}
+	e2 := newListenerEngine()
+	e2.RegisterLaunch(LaunchInfo{Token: "tok", WorkspaceID: "ws1", ProviderID: "claude"})
+	_ = e2.Apply("s1", HookSessionStart, map[string]any{"source": "startup"})
+	if st, _ := e2.Get("s1"); !isIdleStatus(st.Status) {
+		t.Fatalf("setelah SessionStart startup: %s, want idle", st.Status)
+	}
+
+	// hook SessionStart yang telat (setelah prompt pertama) tidak menimpa running
+	e3 := newListenerEngine()
+	e3.RegisterLaunch(LaunchInfo{Token: "tok", WorkspaceID: "ws1", ProviderID: "claude"})
+	_ = e3.Apply("s1", HookUserPromptSubmit, nil)
+	_ = e3.Apply("s1", HookSessionStart, map[string]any{"source": "startup"})
+	if st, _ := e3.Get("s1"); st.Status != StatusRunning {
+		t.Fatalf("SessionStart telat menimpa running: %s", st.Status)
+	}
+
+	// compact terjadi di tengah kerja: tetap running
+	e4 := newListenerEngine()
+	e4.RegisterLaunch(LaunchInfo{Token: "tok", WorkspaceID: "ws1", ProviderID: "claude"})
+	_ = e4.Apply("s1", HookSessionStart, map[string]any{"source": "compact"})
+	if st, _ := e4.Get("s1"); st.Status != StatusRunning {
+		t.Fatalf("SessionStart compact: %s, want running", st.Status)
+	}
+}

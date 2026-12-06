@@ -105,10 +105,7 @@ func trustClaudeFolderAt(path, cwd string) error {
 			return fmt.Errorf("field projects tidak valid: %w", err)
 		}
 	}
-	keys := []string{cwd}
-	if r, err := filepath.EvalSymlinks(cwd); err == nil && r != cwd {
-		keys = append(keys, r)
-	}
+	keys := trustKeys(cwd)
 	changed := false
 	for _, k := range keys {
 		entry := projects[k]
@@ -150,4 +147,33 @@ func trustClaudeFolderAt(path, cwd string) error {
 		return err
 	}
 	return os.Rename(tmp.Name(), path)
+}
+
+// trustKeys mengembalikan semua bentuk key projects yang mungkin dipakai Claude Code
+// untuk cwd. Di Windows Claude Code menyimpan key dengan pemisah '/' (F:/a/b) dan
+// kadang huruf drive kecil, sedangkan cwd dari Go memakai '\'; tanpa varian ini entri
+// trust tidak pernah cocok dan dialog "trust this folder" muncul lagi.
+func trustKeys(cwd string) []string {
+	var keys []string
+	seen := map[string]bool{}
+	add := func(k string) {
+		if k != "" && !seen[k] {
+			seen[k] = true
+			keys = append(keys, k)
+		}
+	}
+	bases := []string{cwd}
+	if r, err := filepath.EvalSymlinks(cwd); err == nil && r != cwd {
+		bases = append(bases, r)
+	}
+	for _, b := range bases {
+		add(b)
+		sl := filepath.ToSlash(b)
+		add(sl)
+		if len(sl) >= 2 && sl[1] == ':' {
+			add(strings.ToUpper(sl[:1]) + sl[1:])
+			add(strings.ToLower(sl[:1]) + sl[1:])
+		}
+	}
+	return keys
 }
