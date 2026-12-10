@@ -13,7 +13,7 @@
     writeSession,
     type OutputEvent,
   } from './terminal-client';
-  import { currentTerminalFontSize, registerTerminalInstance } from './font-scale';
+  import { currentTerminalFontSize, registerTerminalInstance, zoomedFontSize } from './font-scale';
   import { registerTerminalPaste } from './paste';
   import { registerTerminalLinks } from './links';
   import { applyStickyMods } from '../../lib/mobile';
@@ -39,7 +39,7 @@
       theme: { background: '#1e1e1e', foreground: '#d4d4d4', cursor: '#d4d4d4' },
       cursorBlink: true,
       fontFamily: 'Menlo, Monaco, "Cascadia Mono", Consolas, "Courier New", monospace',
-      fontSize: fontSize ?? currentTerminalFontSize(),
+      fontSize: fontSize !== undefined ? zoomedFontSize(fontSize) : currentTerminalFontSize(),
       scrollback,
       allowProposedApi: false,
     });
@@ -195,7 +195,7 @@
       try { term.refresh(0, term.rows - 1); } catch { /* belum terbuka */ }
     };
     setFontSize = (n) => {
-      term.options.fontSize = n;
+      term.options.fontSize = zoomedFontSize(n);
       if (visibleNow && opened) {
         safeFit();
         sendResize();
@@ -255,7 +255,14 @@
 {#if attachError}<div class="term-error">{attachError}</div>{/if}
 
 <style>
-  .term-host { width: 100%; height: 100%; min-height: 0; }
+  /* Windows memakai CSS zoom di <html>; counter-zoom agar koordinat mouse xterm konsisten
+     dengan ukuran selnya. Ukuran host dikalikan --ui-zoom supaya tetap memenuhi pane. */
+  .term-host {
+    width: calc(100% * var(--ui-zoom, 1));
+    height: calc(100% * var(--ui-zoom, 1));
+    zoom: calc(1 / var(--ui-zoom, 1));
+    min-height: 0;
+  }
   .term-host :global(.xterm) { padding: 8px 10px; height: 100%; }
   .term-error { font-size: 0.8rem; color: #c33; padding: 0.25rem 0.5rem; }
 </style>

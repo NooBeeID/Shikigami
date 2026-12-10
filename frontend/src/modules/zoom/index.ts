@@ -3,6 +3,7 @@ import { readable, type Readable } from 'svelte/store';
 import { onMenuEvent, getAppConfig, setAppConfig } from '../appmenu';
 import { isMac } from '../../lib/platform';
 import { isWeb } from '../../lib/ipc';
+import { setTerminalUiZoom } from '../terminal/font-scale';
 
 const MIN = 50;
 const MAX = 300;
@@ -37,6 +38,11 @@ function applyZoom(next: number): void {
     // WebView2 (Chromium modern) memakai CSS zoom terstandar: getBoundingClientRect,
     // clientX, dan elementFromPoint tetap satu ruang koordinat, jadi aman dipakai.
     document.documentElement.style.zoom = String(percent / 100);
+    // xterm menghitung baris dari mouse dengan ukuran sel tanpa zoom, sehingga di bawah
+    // CSS zoom seleksi meleset. Host terminal di-counter-zoom (lihat TerminalTab) dan
+    // fontnya diskalakan lewat sini.
+    document.documentElement.style.setProperty('--ui-zoom', String(percent / 100));
+    setTerminalUiZoom(percent / 100);
     return;
   }
   // macOS: zoom native webview (WKWebView.pageZoom); bukan CSS zoom, agar koordinat konsisten.
