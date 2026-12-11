@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { copyText } from '../../lib/clipboard';
   import { untrack, tick } from 'svelte';
   import { onEvent } from '../../lib/ipc';
   import {
@@ -135,11 +136,10 @@
 
   async function copy() {
     const txt = shown.map((l) => (showTs && l.ts ? l.ts + ' ' : '') + l.text).join('\n');
-    try {
-      await navigator.clipboard.writeText(txt);
+    if (await copyText(txt)) {
       copied = true;
       setTimeout(() => { copied = false; }, 1500);
-    } catch { /* clipboard tidak tersedia */ }
+    }
   }
   function clear() {
     lines = [];

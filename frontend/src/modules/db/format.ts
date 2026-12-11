@@ -57,14 +57,7 @@ export function docsToJSONText(docs: string[]): string {
   return JSON.stringify(parsed, null, 2);
 }
 
-export async function copyText(s: string): Promise<boolean> {
-  try {
-    await navigator.clipboard.writeText(s);
-    return true;
-  } catch {
-    return false;
-  }
-}
+export { copyText } from '../../lib/clipboard';
 
 /** Unduh teks sebagai berkas (bekerja di mode web; di jendela desktop bergantung webview). */
 export function downloadText(name: string, mime: string, s: string): void {

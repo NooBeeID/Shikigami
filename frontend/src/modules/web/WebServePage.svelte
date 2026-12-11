@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { copyText } from '../../lib/clipboard';
   import { onMount } from 'svelte';
   import { call } from '../../lib/ipc';
 
@@ -98,12 +99,9 @@
     if (r) { token = r.token; showToken = true; await refresh(true); }
   }
   async function copy(what: string, text: string) {
-    try {
-      await navigator.clipboard.writeText(text);
+    if (await copyText(text)) {
       copied = what;
       setTimeout(() => (copied = ''), 1500);
-    } catch {
-      /* clipboard tidak tersedia */
     }
   }
 </script>

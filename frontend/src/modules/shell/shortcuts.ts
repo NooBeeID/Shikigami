@@ -1,5 +1,6 @@
 import { onMenuEvent } from '../appmenu';
 import { isMac, matchMod } from '../../lib/platform';
+import { isWeb } from '../../lib/ipc';
 import { get } from 'svelte/store';
 import { toggleLeft, toggleRight } from '../../lib/stores/shell';
 import { activeProjectId, presets, PRESET_SHORTCUT_MAX } from '../../lib/stores';
@@ -43,8 +44,12 @@ export function installShellShortcuts(): () => void {
   // ⌘T (Windows: Ctrl+Shift+T) = popup pilihan sesi; ⇧⌘T (Ctrl+Shift+Alt+T) = sesi shell baru langsung.
   let newInflight = false;
   const onNewSession = (e: KeyboardEvent) => {
-    const picker = matchMod(e, 'KeyT');
-    const direct = matchMod(e, 'KeyT', isMac ? 'shift' : 'alt');
+    // Browser merebut Ctrl+T / Ctrl+Shift+T. Di web tambah Alt+T (picker), Alt+Shift+T (shell langsung),
+    // dan Ctrl+` (picker); dicocokkan lewat e.code agar tak terpengaruh karakter Alt/Option di macOS.
+    const webAlt = isWeb && e.code === 'KeyT' && e.altKey && !e.ctrlKey && !e.metaKey;
+    const webTick = isWeb && e.code === 'Backquote' && e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey;
+    const picker = matchMod(e, 'KeyT') || (webAlt && !e.shiftKey) || webTick;
+    const direct = matchMod(e, 'KeyT', isMac ? 'shift' : 'alt') || (webAlt && e.shiftKey);
     if (!picker && !direct) return;
     if (isBlockedTarget(e.target)) return;
     e.preventDefault();
