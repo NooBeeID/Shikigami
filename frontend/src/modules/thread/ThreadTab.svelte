@@ -55,7 +55,7 @@
       {/if}
     </div>
     <ThreadSlot name="above-input" {thread} />
-    <ThreadInput disabled={thread.state === 'closed'} error={sendError} onsend={handleSend} />
+    <ThreadInput {threadId} disabled={thread.state === 'closed'} error={sendError} onsend={handleSend} />
   {:else if loadError}
     <div class="state">
       <span class="err">{loadError}</span>

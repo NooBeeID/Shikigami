@@ -1,3 +1,5 @@
+import { isWindows } from '../../lib/platform';
+
 // Jembatan untuk menempelkan teks ke terminal sebuah sesi dari luar komponen
 // (mis. saat file dijatuhkan dari Finder ke pane). Memakai term.paste agar
 // bracketed paste dihormati oleh program di dalamnya (mis. Claude Code).
@@ -18,12 +20,23 @@ export function pasteToSession(sessionId: string, text: string): boolean {
   return true;
 }
 
-// Escape ala Terminal.app: karakter selain yang aman diberi backslash.
-export function shellEscapePath(p: string): string {
+// POSIX: escape ala Terminal.app (karakter selain yang aman diberi backslash).
+export function posixEscapePath(p: string): string {
   return p.replace(/[^A-Za-z0-9_\-.,:@%+=\/~\u0080-\uFFFF]/g, '\\$&');
+}
+
+// Windows: backslash dan ':' adalah bagian path, jadi jangan di-escape; bungkus
+// dengan tanda kutip ganda bila ada spasi/karakter khusus shell.
+export function windowsEscapePath(p: string): string {
+  if (/^[A-Za-z0-9_\-.,:@%+=\\\/~\u0080-\uFFFF]+$/.test(p)) return p;
+  return '"' + p.replace(/"/g, '') + '"';
+}
+
+export function shellEscapePath(p: string, windows: boolean = isWindows): string {
+  return windows ? windowsEscapePath(p) : posixEscapePath(p);
 }
 
 // Beberapa path dipisah spasi, diakhiri satu spasi agar pengguna bisa lanjut mengetik.
 export function formatDroppedPaths(paths: string[]): string {
-  return paths.map(shellEscapePath).join(' ') + ' ';
+  return paths.map((p) => shellEscapePath(p)).join(' ') + ' ';
 }
