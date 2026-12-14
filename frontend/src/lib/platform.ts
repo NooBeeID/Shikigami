@@ -4,6 +4,8 @@
 // (Ctrl+B, Ctrl+D, Ctrl+K, Ctrl+T), jadi pintasan aplikasi memakai Ctrl+Shift
 // (gaya Windows Terminal); varian "extra" memakai Ctrl+Shift+Alt.
 
+import { isWeb } from './ipc';
+
 export const isMac: boolean =
   typeof navigator !== 'undefined' &&
   /Mac|iPhone|iPad/i.test(navigator.platform || navigator.userAgent);
@@ -23,6 +25,7 @@ export function matchMod(e: KeyboardEvent, code: string, extra?: ModExtra): bool
 }
 
 /** Label pintasan untuk UI: pilih teks sesuai OS. */
-export function hint(mac: string, other: string): string {
+export function hint(mac: string, other: string, web?: string): string {
+  if (web !== undefined && isWeb) return web;
   return isMac ? mac : other;
 }

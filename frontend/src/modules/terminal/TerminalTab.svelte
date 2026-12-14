@@ -1,6 +1,9 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { isMac } from '../../lib/platform';
+  import { isWeb } from '../../lib/ipc';
+  import { copyText, readClipboardText } from '../../lib/clipboard';
+  import { showToast } from '../openfolder/toast-store';
   import { Terminal } from '@xterm/xterm';
   import { FitAddon } from '@xterm/addon-fit';
   import '@xterm/xterm/css/xterm.css';
@@ -31,6 +34,9 @@
 
   let host: HTMLDivElement;
   let attachError = $state('');
+  let menu = $state<{ x: number; y: number; hasSel: boolean } | null>(null);
+  let doCopy: () => void = () => {};
+  let doPaste: () => void = () => {};
 
   onMount(() => {
     const id = sessionId;
@@ -43,22 +49,54 @@
       scrollback,
       allowProposedApi: false,
     });
-    if (!isMac) {
-      // Gaya Windows Terminal: Ctrl+C menyalin bila ada seleksi (kalau tidak, SIGINT),
-      // Ctrl+Shift+C selalu menyalin, Ctrl+V / Ctrl+Shift+V menempel lewat event paste browser.
-      term.attachCustomKeyEventHandler((e) => {
-        if (e.type !== 'keydown' || !e.ctrlKey || e.altKey || e.metaKey) return true;
-        const k = e.key.toLowerCase();
-        if (k === 'c' && (e.shiftKey || term.hasSelection())) {
-          const sel = term.getSelection();
-          if (sel) void navigator.clipboard.writeText(sel).catch(() => {});
+    // Gaya Windows Terminal: Ctrl+C menyalin bila ada seleksi (kalau tidak, SIGINT),
+    // Ctrl+Shift+C selalu menyalin, Ctrl+V / Ctrl+Shift+V menempel lewat event paste browser.
+    // Mac: ⌘C/⌘V sudah ditangani native di desktop; di web ⌘C disalin lewat copyText (fallback HTTP).
+    const copySelection = () => {
+      const sel = term.getSelection();
+      if (sel) void copyText(sel);
+    };
+    term.attachCustomKeyEventHandler((e) => {
+      if (e.type !== 'keydown' || e.altKey) return true;
+      const k = e.key.toLowerCase();
+      if (isMac) {
+        if (isWeb && e.metaKey && !e.ctrlKey && k === 'c' && term.hasSelection()) {
           e.preventDefault();
+          copySelection();
           return false;
         }
-        if (k === 'v') return false; // biarkan browser memicu paste; xterm yang menanganinya
         return true;
-      });
-    }
+      }
+      if (!e.ctrlKey || e.metaKey) return true;
+      if (k === 'c' && (e.shiftKey || term.hasSelection())) {
+        e.preventDefault();
+        copySelection();
+        return false;
+      }
+      if (k === 'v') return false; // biarkan browser memicu paste; xterm yang menanganinya
+      return true;
+    });
+    doCopy = copySelection;
+    doPaste = async () => {
+      const t = await readClipboardText();
+      if (t === null) {
+        showToast(`Tempel tidak diizinkan di sini, pakai ${isMac ? '⌘V' : 'Ctrl+V'}`);
+        return;
+      }
+      if (t && !ended) term.paste(t);
+    };
+    // Web: salin otomatis saat seleksi selesai (mouseup = gestur pengguna, perlu untuk execCommand).
+    const onMouseUp = () => {
+      if (isWeb && term.hasSelection()) copySelection();
+    };
+    // Web: menu klik kanan Salin/Tempel (menu browser tidak tahu seleksi xterm).
+    const onContext = (e: MouseEvent) => {
+      if (!isWeb) return;
+      e.preventDefault();
+      menu = { x: e.clientX, y: e.clientY, hasSel: term.hasSelection() };
+    };
+    host.addEventListener('mouseup', onMouseUp);
+    host.addEventListener('contextmenu', onContext);
     const fit = new FitAddon();
     term.loadAddon(fit);
     let opened = false;
@@ -235,6 +273,10 @@
 
     return () => {
       disposed = true;
+      host.removeEventListener('mouseup', onMouseUp);
+      host.removeEventListener('contextmenu', onContext);
+      doCopy = () => {};
+      doPaste = () => {};
       linkProvider.dispose();
       unregisterPaste();
       unsubOut();
@@ -252,6 +294,13 @@
 </script>
 
 <div class="term-host" bind:this={host}></div>
+<svelte:window onpointerdown={() => (menu = null)} onkeydown={(e) => { if (e.key === 'Escape') menu = null; }} onblur={() => (menu = null)} />
+{#if menu}
+  <div class="term-menu" role="menu" style="left:{menu.x}px;top:{menu.y}px" onpointerdown={(e) => e.stopPropagation()}>
+    <button type="button" role="menuitem" disabled={!menu.hasSel} onclick={() => { doCopy(); menu = null; }}>Salin</button>
+    <button type="button" role="menuitem" onclick={() => { doPaste(); menu = null; }}>Tempel</button>
+  </div>
+{/if}
 {#if attachError}<div class="term-error">{attachError}</div>{/if}
 
 <style>
@@ -264,5 +313,14 @@
     min-height: 0;
   }
   .term-host :global(.xterm) { padding: 8px 10px; height: 100%; }
+  .term-menu {
+    position: fixed; z-index: 9000; min-width: 120px; padding: 4px;
+    background: var(--bg-elev, #222); border: 1px solid var(--border, #444); border-radius: 6px;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35); color: var(--fg, #ddd); font-size: 14px;
+    display: flex; flex-direction: column;
+  }
+  .term-menu button { background: none; border: 0; color: inherit; font: inherit; text-align: left; padding: 6px 10px; border-radius: 4px; cursor: pointer; }
+  .term-menu button:hover:not(:disabled) { background: var(--bg-hover, #333); }
+  .term-menu button:disabled { opacity: 0.45; cursor: default; }
   .term-error { font-size: 0.8rem; color: #c33; padding: 0.25rem 0.5rem; }
 </style>

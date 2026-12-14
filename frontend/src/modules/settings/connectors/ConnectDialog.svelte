@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { copyText } from '../../../lib/clipboard';
   import { onDestroy } from 'svelte';
   import Modal from '../Modal.svelte';
   import { getConnectorGuide, type ConnectorGuide, type ConnectorInfo, type ConnectorStatus } from './client';
@@ -67,14 +68,13 @@
   }
 
   async function copy(cmd: string, i: number) {
-    try {
-      await navigator.clipboard.writeText(cmd);
+    if (await copyText(cmd)) {
       copiedIndex = i;
       copyError = null;
       setTimeout(() => {
         if (copiedIndex === i) copiedIndex = null;
       }, 1500);
-    } catch {
+    } else {
       copyError = 'Gagal menyalin ke clipboard. Salin perintah secara manual.';
     }
   }

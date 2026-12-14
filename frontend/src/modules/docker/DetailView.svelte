@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { copyText } from '../../lib/clipboard';
   import {
     formatTime, isSecretEnv, type Detail, type Stats,
   } from './client';
@@ -26,11 +27,10 @@
     return `${ip}${p.hostPort} → ${p.container}`;
   }
   async function copyId() {
-    try {
-      await navigator.clipboard.writeText(detail.id);
+    if (await copyText(detail.id)) {
       copied = true;
       setTimeout(() => (copied = false), 1200);
-    } catch { /* clipboard tidak tersedia */ }
+    }
   }
 
   // "16.87MiB / 15.39GiB" -> pakai pemakaian sebagai nilai utama, batas sebagai keterangan.
