@@ -3,7 +3,10 @@
     disabled: boolean; busy?: boolean; error?: string; onsend: (text: string) => Promise<void> | void;
   } = $props();
 
+  import VaultAutocomplete from '../vault/VaultAutocomplete.svelte';
+
   let text = $state('');
+  let areaEl: HTMLTextAreaElement | undefined = $state();
   let sending = $state(false);
 
   const MIN_H = 88;
@@ -64,8 +67,10 @@
 <div class="wrap">
   <div class="grip" role="slider" aria-orientation="vertical" aria-valuemin={MIN_H} aria-valuemax={clamp(9999)} aria-valuenow={height} aria-label="Atur tinggi kolom pesan" tabindex="0" onpointerdown={startDrag} onkeydown={onGripKey}></div>
   {#if error}<div class="err" role="alert">{error}</div>{/if}
+  <VaultAutocomplete textarea={areaEl} placement="above" />
   <div class="row">
     <textarea
+      bind:this={areaEl}
       bind:value={text}
       style:height="{height}px"
       {onkeydown}

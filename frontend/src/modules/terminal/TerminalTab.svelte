@@ -17,6 +17,11 @@
   import { registerTerminalPaste } from './paste';
   import { registerTerminalLinks } from './links';
   import { applyStickyMods } from '../../lib/mobile';
+  import { get } from 'svelte/store';
+  import { LineTracker } from '../vault/line-tracker';
+  import { vaultEntries, startVault } from '../vault/store';
+  import TerminalVaultMenu from '../vault/TerminalVaultMenu.svelte';
+  import type { VaultEntry } from '../vault/client';
 
   let { sessionId, scrollback = 2000, visible = true, fontSize, onTitle }:
     { sessionId: string; scrollback?: number; visible?: boolean; fontSize?: number; onTitle?: (t: string) => void } = $props();
@@ -32,6 +37,11 @@
   let host: HTMLDivElement;
   let attachError = $state('');
 
+  // Autocomplete @Vault/ & @Kekkai/ saat mengetik di terminal (overlay; lihat vault/line-tracker.ts).
+  startVault();
+  let vaultMenu = $state<{ items: VaultEntry[]; index: number; prefix: string } | null>(null);
+  let pickVault: (name: string) => void = () => {};
+
   onMount(() => {
     const id = sessionId;
     visibleNow = visible;
@@ -43,10 +53,43 @@
       scrollback,
       allowProposedApi: false,
     });
+    const vaultTracker = new LineTracker();
+    const refreshVaultMenu = () => {
+      const q = vaultTracker.query();
+      if (!q) { vaultMenu = null; return; }
+      const list = get(vaultEntries).filter((e) => e.name.startsWith(q.query));
+      // satu-satunya kecocokan yang sudah persis diketik: tak perlu menu (Enter tetap mengirim)
+      if (list.length === 0 || (list.length === 1 && list[0].name === q.query)) { vaultMenu = null; return; }
+      const prev = vaultMenu && vaultMenu.prefix === q.query ? vaultMenu.index : 0;
+      vaultMenu = { items: list, index: Math.min(prev, list.length - 1), prefix: q.query };
+    };
+    pickVault = (name) => {
+      const m = vaultMenu;
+      if (!m || ended) return;
+      const rest = name.slice(m.prefix.length) + ' '; // hanya sisa nama: teks literal, bukan nilai
+      vaultTracker.feed(rest);
+      vaultMenu = null;
+      writeSession(id, rest).catch(() => {});
+      term.focus();
+    };
+    // true = tombol sudah dipakai menu (jangan kirim ke terminal)
+    const vaultKey = (e: KeyboardEvent): boolean => {
+      const m = vaultMenu;
+      if (!m || e.type !== 'keydown' || e.ctrlKey || e.altKey || e.metaKey || e.isComposing) return false;
+      if (e.key === 'ArrowDown') vaultMenu = { ...m, index: (m.index + 1) % m.items.length };
+      else if (e.key === 'ArrowUp') vaultMenu = { ...m, index: (m.index - 1 + m.items.length) % m.items.length };
+      else if (e.key === 'Enter' || e.key === 'Tab') pickVault(m.items[m.index].name);
+      else if (e.key === 'Escape') vaultMenu = null;
+      else return false;
+      e.preventDefault();
+      return true;
+    };
+    term.attachCustomKeyEventHandler((e) => !vaultKey(e));
     if (!isMac) {
       // Gaya Windows Terminal: Ctrl+C menyalin bila ada seleksi (kalau tidak, SIGINT),
       // Ctrl+Shift+C selalu menyalin, Ctrl+V / Ctrl+Shift+V menempel lewat event paste browser.
       term.attachCustomKeyEventHandler((e) => {
+        if (vaultKey(e)) return false;
         if (e.type !== 'keydown' || !e.ctrlKey || e.altKey || e.metaKey) return true;
         const k = e.key.toLowerCase();
         if (k === 'c' && (e.shiftKey || term.hasSelection())) {
@@ -175,6 +218,8 @@
 
     term.onData((d) => {
       if (ended || replaying > 0) return;
+      vaultTracker.feed(d);
+      refreshVaultMenu();
       writeSession(id, applyStickyMods(d)).catch(() => {});
     });
 
@@ -251,12 +296,16 @@
   });
 </script>
 
-<div class="term-host" bind:this={host}></div>
+<div class="term-wrap">
+  <div class="term-host" bind:this={host}></div>
+  {#if vaultMenu}<TerminalVaultMenu items={vaultMenu.items} index={vaultMenu.index} prefix={vaultMenu.prefix} onpick={(n) => pickVault(n)} />{/if}
+</div>
 {#if attachError}<div class="term-error">{attachError}</div>{/if}
 
 <style>
   /* Windows memakai CSS zoom di <html>; counter-zoom agar koordinat mouse xterm konsisten
      dengan ukuran selnya. Ukuran host dikalikan --ui-zoom supaya tetap memenuhi pane. */
+  .term-wrap { position: relative; width: 100%; height: 100%; min-height: 0; }
   .term-host {
     width: calc(100% * var(--ui-zoom, 1));
     height: calc(100% * var(--ui-zoom, 1));

@@ -25,6 +25,18 @@ Nama tampilan ada di satu tempat: `internal/vault/names.go` dan `frontend/src/mo
 Scope: vault per workspace. Workspace pemanggil ditentukan dari token sesi MCP; agent tidak bisa
 meminta workspace lain (argumen `workspaceId` diabaikan).
 
+## Autocomplete `@Vault/` di UI
+
+- **Input thread** (kolom pesan ke master): mengetik `@Vault/` atau `@Kekkai/` memunculkan daftar entry
+  (↑↓ pilih, Enter/Tab sisipkan, Esc tutup). Teks yang dikirim tetap literal `@Kekkai/nama`.
+- **Terminal agent (xterm/PTY)**: program di dalam terminal memegang buffer inputnya sendiri, jadi Shikigami
+  hanya bisa *memperkirakan* apa yang sedang diketik (`vault/line-tracker.ts`: melacak karakter yang diketik,
+  mereset saat Enter/Tab/Ctrl-*/panah/paste). Bila cocok, muncul overlay di kiri-bawah terminal; saat overlay
+  terbuka ↑↓/Enter/Tab/Esc dipakai overlay. Memilih hanya mengetikkan sisa nama + spasi ke terminal. Batasan:
+  tidak muncul bila Anda memindah kursor/mengedit di tengah baris, memakai riwayat, atau menempel; overlay tidak
+  menempel di kursor; Enter saat overlay terbuka menyisipkan saran (bukan mengirim).
+- Composer mention lama (`MentionComposer`) memakai komponen yang sama, tetapi tidak dirender oleh shell v2.
+
 ## Penyimpanan & enkripsi
 
 `<DataDir>/vault/<workspaceId>.json` (0600): metadata plaintext, setiap nilai tersegel per field
