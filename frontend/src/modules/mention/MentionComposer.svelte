@@ -4,6 +4,9 @@
   import { inWails } from '../../lib/ipc';
   import { buildSuggestions, errorText, lastOutput, listAgents, listNames, matchAgentRef, mentionQuery, onAgentsChanged, onSessionExit, parseMention, sendMention } from './mention-client';
   import type { AgentInfo, CategoryInfo, MentionSuggestion, NameInfo } from './types';
+  import { vaultQuery } from '../vault/mention';
+  import { vaultEntries, startVault } from '../vault/store';
+  import { VAULT_NAME } from '../vault/names';
 
   let text = $state('');
   let names = $state<NameInfo[]>([]);
@@ -18,6 +21,15 @@
   let busy = $state(false);
   let feedback = $state<{ kind: 'ok' | 'err'; msg: string } | null>(null);
   let textareaEl: HTMLTextAreaElement | undefined = $state();
+
+  // Autocomplete @Vault/nama & @Kekkai/nama: menyisipkan teks rujukan apa adanya (BUKAN nilainya).
+  let vaultOpen = $state(false);
+  let vaultIndex = $state(0);
+  let vaultPrefix = $state('');
+  let vaultStart = $state(-1);
+  const vaultFiltered = $derived($vaultEntries.filter((e) => e.name.startsWith(vaultPrefix)));
+  const showVaultMenu = $derived(vaultOpen && vaultFiltered.length > 0);
+  startVault();
 
   const suggestions = $derived(buildSuggestions(names, agents, categories));
   const filtered = $derived<MentionSuggestion[]>(suggestions.filter((s) => s.name.startsWith(query)));
@@ -81,6 +93,16 @@
 
   function updateMenu() {
     const caret = textareaEl?.selectionStart ?? text.length;
+    const vq = vaultQuery(text, caret);
+    if (vq) {
+      if (!vaultOpen || vq.query !== vaultPrefix) vaultIndex = 0;
+      vaultOpen = true;
+      vaultPrefix = vq.query;
+      vaultStart = vq.start;
+      menuOpen = false;
+      return;
+    }
+    vaultOpen = false;
     const q = mentionQuery(text, caret);
     if (q) {
       if (!menuOpen || q.query !== query) menuIndex = 0;
@@ -108,7 +130,40 @@
     textareaEl?.setSelectionRange(pos, pos);
   }
 
+  async function pickVault(name: string) {
+    const caret = textareaEl?.selectionStart ?? text.length;
+    const ins = name + ' ';
+    text = text.slice(0, vaultStart) + ins + text.slice(caret);
+    const pos = vaultStart + ins.length;
+    vaultOpen = false;
+    await tick();
+    textareaEl?.focus();
+    textareaEl?.setSelectionRange(pos, pos);
+  }
+
   function onKeydown(e: KeyboardEvent) {
+    if (showVaultMenu) {
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        vaultIndex = (vaultIndex + 1) % vaultFiltered.length;
+        return;
+      }
+      if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        vaultIndex = (vaultIndex - 1 + vaultFiltered.length) % vaultFiltered.length;
+        return;
+      }
+      if (e.key === 'Enter' || e.key === 'Tab') {
+        e.preventDefault();
+        void pickVault(vaultFiltered[Math.min(vaultIndex, vaultFiltered.length - 1)].name);
+        return;
+      }
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        vaultOpen = false;
+        return;
+      }
+    }
     if (showMenu) {
       if (e.key === 'ArrowDown') {
         e.preventDefault();
@@ -211,7 +266,7 @@
   <div class="field">
     <textarea
       rows="3"
-      placeholder="@nama-sesi atau @agent pesan..."
+      placeholder="@nama-sesi atau @agent pesan... (credentials: @Kekkai/nama)"
       bind:this={textareaEl}
       bind:value={text}
       oninput={onInput}
@@ -219,7 +274,21 @@
       onkeyup={(e) => { if (e.key.startsWith('Arrow') && showMenu) return; if (e.key === 'Enter' || e.key === 'Tab' || e.key === 'Escape') return; updateMenu(); }}
       onkeydown={onKeydown}
     ></textarea>
-    {#if showMenu}
+    {#if showVaultMenu}
+      <ul class="menu" role="listbox" aria-label={VAULT_NAME}>
+        {#each vaultFiltered as v, i (v.id)}
+          <li
+            role="option"
+            aria-selected={i === vaultIndex}
+            class:active={i === vaultIndex}
+            onmousedown={(e) => { e.preventDefault(); void pickVault(v.name); }}
+          >
+            <span class="nm">{v.name}</span>
+            <span class="muted">{v.description || v.kind}</span>
+          </li>
+        {/each}
+      </ul>
+    {:else if showMenu}
       <ul class="menu" role="listbox">
         {#each filtered as n, i (n.kind + ':' + n.name)}
           <li

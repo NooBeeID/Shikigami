@@ -1,6 +1,7 @@
 // Pembungkus IPC mention dan helper murni.
 import { call, onEvent } from '../../lib/ipc';
 import type { AgentInfo, CategoryInfo, Message, MentionSendResult, MentionSuggestion, NameInfo, QueueEvent } from './types';
+import { isVaultNamespace } from '../vault/mention';
 
 export function asList<T>(res: unknown, key?: string): T[] {
   if (Array.isArray(res)) return res as T[];
@@ -153,6 +154,8 @@ export async function lastOutput(sessionId: string, lines = 30): Promise<string>
 export function parseMention(input: string): { name: string; text: string } | null {
   const m = /^@([a-z0-9-]+)(?:\s+([\s\S]*))?$/i.exec(input.trimStart());
   if (!m) return null;
+  // @Vault / @Kekkai adalah namespace Vault (rujukan @Vault/nama), bukan nama sesi/agent.
+  if (isVaultNamespace(m[1])) return null;
   return { name: m[1].toLowerCase(), text: (m[2] ?? '').trim() };
 }
 
