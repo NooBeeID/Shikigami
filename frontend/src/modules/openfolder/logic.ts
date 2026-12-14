@@ -9,6 +9,9 @@ import {
 import { layout } from '../../lib/stores/layout';
 import { activeTab, findLeaf } from '../layout/model';
 import { pasteToSession, formatDroppedPaths } from '../terminal/paste';
+import { dropToThreadInput } from '../thread/input-drop';
+import { getZoomPercent } from '../zoom';
+import { isMac } from '../../lib/platform';
 import { showToast } from './toast-store';
 import { remoteActive } from '../remote/host';
 
@@ -121,16 +124,32 @@ export async function handleNewWorkspaceFromFolder(): Promise<void> {
   }
 }
 
-// Pane terminal di titik jatuh (piksel CSS dari event drop Wails), bila ada.
-function terminalSessionAt(x: unknown, y: unknown): string | null {
-  if (typeof x !== 'number' || typeof y !== 'number') return null;
-  const el = document.elementFromPoint(x, y);
-  const paneId = el?.closest('[data-pane-id]')?.getAttribute('data-pane-id');
+type DropTarget = { kind: 'terminal'; sessionId: string } | { kind: 'thread'; threadId: string };
+
+function targetOfPane(paneId: string | null | undefined): DropTarget | null {
   if (!paneId) return null;
   const pane = findLeaf(get(layout), paneId);
   if (!pane) return null;
   const tab = activeTab(pane);
-  return tab.kind === 'terminal' && tab.sessionId ? tab.sessionId : null;
+  if (tab.kind === 'terminal' && tab.sessionId) return { kind: 'terminal', sessionId: tab.sessionId };
+  if (tab.kind === 'thread' && tab.threadId) return { kind: 'thread', threadId: tab.threadId };
+  return null;
+}
+
+// Tujuan drop di titik jatuh (piksel CSS dari event drop Wails). Di Windows CSS zoom bisa
+// membuat koordinat berbeda ruang, jadi coba titik apa adanya lalu dibagi zoom; bila hit-test
+// gagal, pakai pane yang sedang fokus.
+function dropTargetAt(x: unknown, y: unknown): DropTarget | null {
+  if (typeof x === 'number' && typeof y === 'number') {
+    const z = getZoomPercent() / 100;
+    const points: Array<[number, number]> = [[x, y]];
+    if (!isMac && z > 0 && z !== 1) points.push([x / z, y / z]);
+    for (const [px, py] of points) {
+      const paneId = document.elementFromPoint(px, py)?.closest('[data-pane-id]')?.getAttribute('data-pane-id');
+      if (paneId) return targetOfPane(paneId);
+    }
+  }
+  return targetOfPane(get(layout).focusId);
 }
 
 export async function handleDropped(p: { paths: string[]; all?: string[]; x?: number; y?: number }): Promise<void> {
@@ -142,13 +161,19 @@ export async function handleDropped(p: { paths: string[]; all?: string[]; x?: nu
   // Jatuh di atas pane terminal: ketik path-nya ke terminal (gambar/file untuk Claude Code).
   const all = p?.all ?? [];
   if (all.length > 0) {
-    const sid = terminalSessionAt(p.x, p.y);
-    if (sid && pasteToSession(sid, formatDroppedPaths(all))) return;
+    const target = dropTargetAt(p.x, p.y);
+    if (target?.kind === 'terminal' && pasteToSession(target.sessionId, formatDroppedPaths(all))) return;
+    if (target?.kind === 'thread') {
+      if (!dropToThreadInput(target.threadId, formatDroppedPaths(all))) {
+        showToast('Tidak bisa menyisipkan path ke kolom pesan thread (thread ditutup?)', 'error');
+      }
+      return;
+    }
   }
   if (busy) return;
   const paths = p?.paths ?? [];
   if (paths.length === 0) {
-    showToast('Hanya folder yang bisa ditambahkan', 'error');
+    showToast('Jatuhkan file ke terminal atau kolom pesan thread; hanya folder yang bisa ditambahkan sebagai project', 'error');
     return;
   }
   busy = true;

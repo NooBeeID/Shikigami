@@ -1,10 +1,31 @@
 <script lang="ts">
-  let { disabled, busy = false, error = '', onsend }: {
-    disabled: boolean; busy?: boolean; error?: string; onsend: (text: string) => Promise<void> | void;
+  import { onMount } from 'svelte';
+  import { registerThreadInputDrop } from './input-drop';
+
+  let { threadId = '', disabled, busy = false, error = '', onsend }: {
+    threadId?: string; disabled: boolean; busy?: boolean; error?: string; onsend: (text: string) => Promise<void> | void;
   } = $props();
 
   let text = $state('');
   let sending = $state(false);
+  let area: HTMLTextAreaElement | undefined = $state();
+
+  // Sisipkan teks (path file yang di-drop) di posisi kursor; false bila input tidak bisa menerima.
+  function insertText(t: string): boolean {
+    if (disabled) return false;
+    const a = area;
+    const start = a?.selectionStart ?? text.length;
+    const end = a?.selectionEnd ?? text.length;
+    text = text.slice(0, start) + t + text.slice(end);
+    const pos = start + t.length;
+    queueMicrotask(() => {
+      a?.focus();
+      a?.setSelectionRange(pos, pos);
+    });
+    return true;
+  }
+
+  onMount(() => (threadId ? registerThreadInputDrop(threadId, insertText) : undefined));
 
   const MIN_H = 88;
   const KEY = 'thread-input-height';
@@ -66,6 +87,7 @@
   {#if error}<div class="err" role="alert">{error}</div>{/if}
   <div class="row">
     <textarea
+      bind:this={area}
       bind:value={text}
       style:height="{height}px"
       {onkeydown}
