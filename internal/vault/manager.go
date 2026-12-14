@@ -59,6 +59,19 @@ func (m *Manager) ListForAgent(ws, actor string) ([]AgentEntry, error) {
 	return out, nil
 }
 
+// PromptEntries seperti ListForAgent tetapi tanpa audit (dipakai saat launch sesi).
+func (m *Manager) PromptEntries(ws string) ([]AgentEntry, error) {
+	l, err := m.store.List(ws)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]AgentEntry, 0, len(l))
+	for _, r := range l {
+		out = append(out, r.agentEntry())
+	}
+	return out, nil
+}
+
 // Upsert membuat/mengubah entry; actor "user".
 func (m *Manager) Upsert(ws string, in Input) (View, error) {
 	r, created, err := m.store.Upsert(ws, in)
