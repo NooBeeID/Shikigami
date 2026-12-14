@@ -174,7 +174,7 @@ func handler(rt *Runtime) http.HandlerFunc {
 		case "ping":
 			writeRPC(w, req.ID, map[string]any{}, nil)
 		case "tools/list":
-			writeRPC(w, req.ID, map[string]any{"tools": toolDefs()}, nil)
+			writeRPC(w, req.ID, map[string]any{"tools": toolDefs(rt)}, nil)
 		case "tools/call":
 			var p struct {
 				Name      string          `json:"name"`

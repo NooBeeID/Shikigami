@@ -27,7 +27,15 @@ type toolResult struct {
 	IsError bool          `json:"isError"`
 }
 
-func toolDefs() []toolDef {
+func toolDefs(rt *Runtime) []toolDef {
+	defs := baseToolDefs()
+	if rt != nil && rt.Vault != nil {
+		defs = append(defs, vaultToolDefs()...)
+	}
+	return defs
+}
+
+func baseToolDefs() []toolDef {
 	return []toolDef{
 		{
 			Name:        "list_sessions",
@@ -99,6 +107,9 @@ func toolJSON(v any) toolResult {
 func callTool(ctx context.Context, rt *Runtime, c caller, name string, args json.RawMessage) toolResult {
 	if len(strings.TrimSpace(string(args))) == 0 {
 		args = json.RawMessage("{}")
+	}
+	if isVaultTool(name) {
+		return callVaultTool(ctx, rt, c, name, args)
 	}
 	switch name {
 	case "list_sessions":

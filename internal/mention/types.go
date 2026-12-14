@@ -119,6 +119,7 @@ type Runtime struct {
 	Reader        QueueReader
 	Router        TargetRouter                    // nil -> jalur lama (Namer.Resolve + Enqueuer)
 	OnSessionExit func(fn func(sessionID string)) // boleh dipanggil beberapa kali
+	Vault         VaultAPI                        // nil -> tool vault_* tidak ditawarkan
 }
 
 // ---- ULID ----
