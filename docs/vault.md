@@ -35,6 +35,14 @@ meminta workspace lain (argumen `workspaceId` diabaikan).
   terbuka ↑↓/Enter/Tab/Esc dipakai overlay. Memilih hanya mengetikkan sisa nama + spasi ke terminal. Batasan:
   tidak muncul bila Anda memindah kursor/mengedit di tengah baris, memakai riwayat, atau menempel; overlay tidak
   menempel di kursor; Enter saat overlay terbuka menyisipkan saran (bukan mengirim).
+- **Prompt bar (opsional, akurat)**: tombol ⌨ di pojok kanan-atas terminal, atau ⌘L / **Ctrl+Shift+L** saat fokus di
+  terminal (⌘K/Ctrl+Shift+K sudah dipakai palette), membuka kolom input multi-baris di bawah terminal. Default
+  tersembunyi (dan saat tersembunyi tidak menyentuh tombol apa pun milik agent); status buka/tutup diingat per sesi
+  selama aplikasi hidup. Ketik `@Vault/` / `@Kekkai/` → daftar muncul di atas bar (Enter/Tab memilih, bukan mengirim).
+  Enter mengirim seluruh teks **literal** ke PTY lalu menekan Enter, Shift+Enter = baris baru, Esc / tombol / pintasan
+  menutup bar dan mengembalikan fokus ke terminal. Teks multi-baris dikirim lewat `term.paste` (bracketed paste bila
+  program memintanya; Claude Code/Codex memintanya). Pada shell tanpa bracketed paste, tiap baris dieksekusi berurutan.
+  Saat bar terbuka, overlay perkiraan di atas dimatikan agar tidak dobel.
 - Composer mention lama (`MentionComposer`) memakai komponen yang sama, tetapi tidak dirender oleh shell v2.
 
 ## Penyimpanan & enkripsi
