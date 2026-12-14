@@ -24,3 +24,4 @@ export type { ThreadSlotName } from './slots';
 export { threads, messagesByThread, openThreadPane, participantName } from './thread-store';
 export * from './types';
 export { avatarColor, initials, formatTime } from './format';
+export { registerThreadInputDrop, dropToThreadInput } from './input-drop';

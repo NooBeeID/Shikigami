@@ -1,13 +1,32 @@
 <script lang="ts">
-  let { disabled, busy = false, error = '', onsend }: {
-    disabled: boolean; busy?: boolean; error?: string; onsend: (text: string) => Promise<void> | void;
-  } = $props();
-
+  import { onMount } from 'svelte';
+  import { registerThreadInputDrop } from './input-drop';
   import VaultAutocomplete from '../vault/VaultAutocomplete.svelte';
 
+  let { threadId = '', disabled, busy = false, error = '', onsend }: {
+    threadId?: string; disabled: boolean; busy?: boolean; error?: string; onsend: (text: string) => Promise<void> | void;
+  } = $props();
+
   let text = $state('');
-  let areaEl: HTMLTextAreaElement | undefined = $state();
   let sending = $state(false);
+  let area: HTMLTextAreaElement | undefined = $state();
+
+  // Sisipkan teks (path file yang di-drop) di posisi kursor; false bila input tidak bisa menerima.
+  function insertText(t: string): boolean {
+    if (disabled) return false;
+    const a = area;
+    const start = a?.selectionStart ?? text.length;
+    const end = a?.selectionEnd ?? text.length;
+    text = text.slice(0, start) + t + text.slice(end);
+    const pos = start + t.length;
+    queueMicrotask(() => {
+      a?.focus();
+      a?.setSelectionRange(pos, pos);
+    });
+    return true;
+  }
+
+  onMount(() => (threadId ? registerThreadInputDrop(threadId, insertText) : undefined));
 
   const MIN_H = 88;
   const KEY = 'thread-input-height';
@@ -67,10 +86,10 @@
 <div class="wrap">
   <div class="grip" role="slider" aria-orientation="vertical" aria-valuemin={MIN_H} aria-valuemax={clamp(9999)} aria-valuenow={height} aria-label="Atur tinggi kolom pesan" tabindex="0" onpointerdown={startDrag} onkeydown={onGripKey}></div>
   {#if error}<div class="err" role="alert">{error}</div>{/if}
-  <VaultAutocomplete textarea={areaEl} placement="above" />
+  <VaultAutocomplete textarea={area} placement="above" />
   <div class="row">
     <textarea
-      bind:this={areaEl}
+      bind:this={area}
       bind:value={text}
       style:height="{height}px"
       {onkeydown}

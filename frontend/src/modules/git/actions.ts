@@ -3,26 +3,11 @@ import { layout } from '../../lib/stores/layout';
 import { activeTab, allTabs } from '../layout/model';
 import { showToast } from '../openfolder/toast-store';
 import { pasteToSession } from '../terminal';
+import { copyText } from '../../lib/clipboard';
 import { openURL } from '../../lib/native';
 
 export async function copyLink(url: string): Promise<void> {
-  let ok = false;
-  try {
-    await navigator.clipboard.writeText(url);
-    ok = true;
-  } catch {
-    try {
-      const ta = document.createElement('textarea');
-      ta.value = url;
-      ta.style.cssText = 'position:fixed;opacity:0';
-      document.body.appendChild(ta);
-      ta.select();
-      ok = document.execCommand('copy');
-      ta.remove();
-    } catch {
-      ok = false;
-    }
-  }
+  const ok = await copyText(url);
   if (ok) showToast('Link disalin');
   else showToast('Gagal menyalin link', 'error');
 }

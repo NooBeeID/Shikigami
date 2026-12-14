@@ -12,8 +12,8 @@ export function registerBuiltinActions(): void {
     registerPaletteAction({
       id: `session.new.${providerId}`,
       title: `Sesi baru: ${providerId}`,
-      hint: providerId === 'claude' ? hint('⌘T', 'Ctrl+Shift+T') : providerId === 'shell' ? hint('⇧⌘T', 'Ctrl+Shift+Alt+T') : providerId,
-      keywords: ['new', 'session', 'sesi', 'agent'],
+      hint: providerId === 'claude' ? hint('⌘T', 'Ctrl+Shift+T', 'Alt+T') : providerId === 'shell' ? hint('⇧⌘T', 'Ctrl+Shift+Alt+T', 'Alt+Shift+T') : providerId,
+      keywords: providerId === 'shell' ? ['new', 'session', 'sesi', 'agent', 'terminal', 'new terminal'] : ['new', 'session', 'sesi', 'agent'],
       run: async () => {
         const projectId = get(activeProjectId);
         if (!projectId) {

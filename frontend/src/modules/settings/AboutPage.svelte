@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { copyText } from '../../lib/clipboard';
   import { onMount } from 'svelte';
   import { call, isWeb } from '../../lib/ipc';
 
@@ -40,12 +41,9 @@
       `Daemon: ${daemonVersion || '-'}${info?.pid ? ` (pid ${info.pid})` : ''}`,
       `Mode: ${isWeb ? 'browser' : 'aplikasi desktop'}`,
     ].join('\n');
-    try {
-      await navigator.clipboard.writeText(text);
+    if (await copyText(text)) {
       copied = true;
       setTimeout(() => (copied = false), 1500);
-    } catch {
-      /* clipboard tidak tersedia */
     }
   }
 
