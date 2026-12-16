@@ -280,3 +280,60 @@ func QuoteIdent(k Kind, s string) string {
 	}
 	return `"` + strings.ReplaceAll(s, `"`, `""`) + `"`
 }
+
+var (
+	reSlashLine   = regexp.MustCompile(`(?m)^[ \t]*/[ \t]*\r?$`)
+	reTrigEndCode = regexp.MustCompile(`(?i)\bend\s*$`)
+)
+
+// SplitStatements memecah skrip menjadi pernyataan untuk "jalankan semua". Aturan sama dengan
+// PrepareSQL: Oracle memecah blok PL/SQL pada baris yang hanya berisi "/" (konvensi SQL*Plus),
+// SQLite menyatukan CREATE TRIGGER yang berisi ";" internal.
+func SplitStatements(k Kind, text string) []string {
+	k = k.base()
+	var out []string
+	add := func(segment string) {
+		for _, st := range splitSQL(segment, k) {
+			out = append(out, st.Text)
+		}
+	}
+	switch k {
+	case KindOracle:
+		for _, seg := range reSlashLine.Split(text, -1) {
+			// Ambil pernyataan satu per satu; dari blok PL/SQL pertama, sisa segmen adalah satu blok.
+			for rest := seg; ; {
+				sts := splitSQL(rest, k)
+				if len(sts) == 0 {
+					break
+				}
+				first := sts[0]
+				idx := strings.Index(rest, first.Text)
+				if rePLSQL.MatchString(skipLeading(first.Text)) {
+					out = append(out, strings.TrimSpace(rest[idx:]))
+					break
+				}
+				out = append(out, first.Text)
+				rest = rest[idx+len(first.Text):]
+			}
+		}
+	case KindSQLite:
+		stmts := splitSQL(text, k)
+		for i := 0; i < len(stmts); i++ {
+			st := stmts[i]
+			if reSQLiteTrigger.MatchString(skipLeading(st.Text)) {
+				merged := st.Text
+				for !reTrigEndCode.MatchString(strings.TrimSpace(st.Code)) && i+1 < len(stmts) {
+					i++
+					st = stmts[i]
+					merged += ";\n" + st.Text
+				}
+				out = append(out, merged)
+				continue
+			}
+			out = append(out, st.Text)
+		}
+	default:
+		add(text)
+	}
+	return out
+}

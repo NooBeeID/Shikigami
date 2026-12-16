@@ -3,7 +3,8 @@ import { dialect, type SqlKind } from './client';
 
 /** Konten tab pane 'db' (disimpan sebagai JSON di Tab.viewId). */
 export type Target =
-  | { t: 'query'; database?: string }
+  // sql/autorun: editor terisi (menu klik kanan tabel); n: pembeda agar tiap aksi membuka tab baru.
+  | { t: 'query'; database?: string; sql?: string; autorun?: boolean; n?: number }
   | { t: 'table'; database?: string; schema?: string; table: string }
   | { t: 'collection'; database: string; collection: string }
   | { t: 'key'; db: string; key: string };

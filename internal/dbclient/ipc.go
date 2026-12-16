@@ -105,6 +105,29 @@ func RegisterIPC(srv *ipc.Server, m *Manager) {
 		return res, nil
 	})
 
+	// Pemecah skrip memakai aturan guard yang sama dengan eksekusi (satu sumber kebenaran).
+	srv.Register("db.split", func(ctx context.Context, p json.RawMessage) (any, error) {
+		var in struct {
+			ConnectionID string `json:"connectionId"`
+			Text         string `json:"text"`
+		}
+		if err := decode(p, &in); err != nil {
+			return nil, err
+		}
+		c, err := m.store.Get(in.ConnectionID)
+		if err != nil {
+			return nil, toIPCError(err)
+		}
+		if !isSQLKind(c.Kind) {
+			return nil, ipc.NewError(ipc.ErrInvalid, "jenis koneksi ini tidak memakai SQL")
+		}
+		st := SplitStatements(c.Kind, in.Text)
+		if st == nil {
+			st = []string{}
+		}
+		return map[string]any{"statements": st}, nil
+	})
+
 	srv.Register("db.query", func(ctx context.Context, p json.RawMessage) (any, error) {
 		var in QueryReq
 		if err := decode(p, &in); err != nil {

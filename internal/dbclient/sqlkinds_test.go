@@ -140,3 +140,20 @@ func TestSQLCellConversions(t *testing.T) {
 		t.Errorf("varchar max: %v", v)
 	}
 }
+
+func TestSplitStatements(t *testing.T) {
+	eq := func(got []string, want ...string) {
+		t.Helper()
+		if strings.Join(got, "|") != strings.Join(want, "|") {
+			t.Errorf("got %q want %q", got, want)
+		}
+	}
+	eq(SplitStatements(KindPostgres, "SELECT 1; -- c;\nSELECT ';' ; SELECT $$a;b$$;"), "SELECT 1", "-- c;\nSELECT ';'", "SELECT $$a;b$$")
+	eq(SplitStatements(KindTiDB, "SELECT 1 # x;\n; SELECT 2"), "SELECT 1 # x;", "SELECT 2")
+	eq(SplitStatements(KindMSSQL, "SELECT [a;b]; SELECT 2"), "SELECT [a;b]", "SELECT 2")
+	eq(SplitStatements(KindOracle, "SELECT 1 FROM dual;\nBEGIN\n NULL;\n NULL;\nEND;\n/\nSELECT 2 FROM dual;"),
+		"SELECT 1 FROM dual", "BEGIN\n NULL;\n NULL;\nEND;", "SELECT 2 FROM dual")
+	eq(SplitStatements(KindSQLite, "SELECT 1; CREATE TRIGGER g AFTER INSERT ON t BEGIN INSERT INTO l VALUES (1); INSERT INTO l VALUES (2); END; SELECT 2;"),
+		"SELECT 1", "CREATE TRIGGER g AFTER INSERT ON t BEGIN INSERT INTO l VALUES (1);\nINSERT INTO l VALUES (2);\nEND", "SELECT 2")
+	eq(SplitStatements(KindPostgres, "  ;; "))
+}

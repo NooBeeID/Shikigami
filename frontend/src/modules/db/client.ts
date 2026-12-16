@@ -1,4 +1,5 @@
 import { call } from '../../lib/ipc';
+import { dialectOf, type Dialect } from './dialect';
 
 export type DbKind = 'postgres' | 'mysql' | 'mariadb' | 'tidb' | 'cockroachdb' | 'sqlserver' | 'oracle' | 'sqlite' | 'mongodb' | 'redis';
 
@@ -7,12 +8,8 @@ export type SqlKind = Exclude<DbKind, 'mongodb' | 'redis'>;
 export const isSqlKind = (k: DbKind): k is SqlKind => k !== 'mongodb' && k !== 'redis';
 
 /** Dialek SQL; anggota keluarga mengikuti induknya (MariaDB/TiDB = MySQL, CockroachDB = PostgreSQL). */
-export type Dialect = 'postgres' | 'mysql' | 'sqlserver' | 'oracle' | 'sqlite';
-export function dialect(k: SqlKind): Dialect {
-  if (k === 'mariadb' || k === 'tidb') return 'mysql';
-  if (k === 'cockroachdb') return 'postgres';
-  return k;
-}
+export type { Dialect } from './dialect';
+export const dialect = (k: SqlKind): Dialect => dialectOf(k);
 
 export const KIND_LABEL: Record<DbKind, string> = {
   postgres: 'PostgreSQL',
@@ -130,6 +127,11 @@ export const deleteConnection = (id: string) => call('db.connections.delete', { 
 export const testConnection = (c: ConnInput) => call<TestResult>('db.connections.test', c);
 /** Uji koneksi tersimpan apa adanya (hanya id). */
 export const testStored = (id: string) => call<TestResult>('db.connections.test', { id });
+
+export async function splitSql(connectionId: string, text: string): Promise<string[]> {
+  const r = await call<{ statements: string[] | null }>('db.split', { connectionId, text });
+  return r?.statements ?? [];
+}
 
 export function browse(connectionId: string, req: BrowseReq): Promise<BrowseResult> {
   return call<BrowseResult>('db.browse', { connectionId, ...req });
