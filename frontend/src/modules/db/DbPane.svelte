@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Tab } from '../layout/model';
   import { connections, startConnections } from './store';
-  import { KIND_LABEL } from './client';
+  import { KIND_LABEL, isSqlKind } from './client';
   import { decodeTarget } from './target';
   import SqlView from './SqlView.svelte';
   import MongoView from './MongoView.svelte';
@@ -33,8 +33,8 @@
       <span class="lim">batas {conn.rowLimit} baris · timeout {conn.timeoutSec} dtk</span>
     </div>
     {#key conn.id + pane.viewId}
-      {#if conn.kind === 'postgres' || conn.kind === 'mysql'}
-        <SqlView {conn} {target} {visible} />
+      {#if isSqlKind(conn.kind)}
+        <SqlView {conn} {target} {visible} tabId={pane.id} />
       {:else if conn.kind === 'mongodb'}
         <MongoView {conn} {target} {visible} />
       {:else if target.t === 'key'}
@@ -54,6 +54,12 @@
   .kind { font-size: 10.5px; font-weight: 700; padding: 0 6px; line-height: 16px; border-radius: 3px; color: #fff; background: var(--fg-muted); }
   .kind[data-kind='postgres'] { background: #336791; }
   .kind[data-kind='mysql'] { background: #00758f; }
+  .kind[data-kind='sqlserver'] { background: #a4373a; }
+  .kind[data-kind='mariadb'] { background: #1f6f8b; }
+  .kind[data-kind='tidb'] { background: #dc150b; }
+  .kind[data-kind='cockroachdb'] { background: #6933ff; }
+  .kind[data-kind='sqlite'] { background: #3b7aa8; }
+  .kind[data-kind='oracle'] { background: #c74634; }
   .kind[data-kind='mongodb'] { background: #3f8f4e; }
   .kind[data-kind='redis'] { background: #c0392b; }
   .cn { font-weight: 600; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -5,7 +5,7 @@
 
   let { open, editing = null, onclose }: { open: boolean; editing?: DbConn | null; onclose: () => void } = $props();
 
-  const KINDS: DbKind[] = ['postgres', 'mysql', 'mongodb', 'redis'];
+  const KINDS: DbKind[] = ['postgres', 'mysql', 'mariadb', 'tidb', 'cockroachdb', 'sqlserver', 'oracle', 'sqlite', 'mongodb', 'redis'];
 
   let name = $state('');
   let kind = $state<DbKind>('postgres');
@@ -28,6 +28,7 @@
   let saving = $state(false);
   let formError = $state<string | null>(null);
 
+  const isFile = $derived(kind === 'sqlite');
   const supportsUri = $derived(kind === 'mongodb' || kind === 'redis');
   const useUri = $derived(supportsUri && (uri.trim() !== '' || (editing?.hasUri && !clearUri)));
 
@@ -104,8 +105,8 @@
     }
   }
 
-  const dbLabel = $derived(kind === 'redis' ? 'Indeks DB' : kind === 'mongodb' ? 'Database bawaan' : 'Database');
-  const dbHint = $derived(kind === 'redis' ? '0' : kind === 'postgres' ? 'postgres' : '');
+  const dbLabel = $derived(kind === 'redis' ? 'Indeks DB' : kind === 'mongodb' ? 'Database bawaan' : kind === 'oracle' ? 'Service name (atau sid:NAMA)' : kind === 'sqlite' ? 'Path file database' : 'Database');
+  const dbHint = $derived(kind === 'redis' ? '0' : kind === 'postgres' ? 'postgres' : kind === 'sqlserver' ? 'master' : kind === 'oracle' ? 'XEPDB1' : kind === 'sqlite' ? 'C:\\data\\app.db atau /home/me/app.db' : kind === 'cockroachdb' ? 'defaultdb' : '');
 </script>
 
 <Modal {open} {onclose} title={editing ? 'Ubah koneksi' : 'Koneksi baru'}>
@@ -139,6 +140,7 @@
         {#if useUri}<p class="note">Saat URI dipakai, host, port, user, dan password di bawah diabaikan.</p>{/if}
       {/if}
 
+      {#if !isFile}
       <div class="grid">
         <label class="f grow">
           <span>Host</span>
@@ -168,16 +170,20 @@
       {#if editing?.hasPassword}
         <label class="chk"><input type="checkbox" bind:checked={clearPassword} disabled={useUri} /> Hapus password tersimpan</label>
       {/if}
+      {/if}
       <label class="f">
         <span>{dbLabel}</span>
         <input type="text" bind:value={database} placeholder={dbHint} spellcheck="false" />
       </label>
 
-      <label class="chk"><input type="checkbox" bind:checked={tls} /> Gunakan TLS/SSL</label>
-      {#if tls || (supportsUri && uri.startsWith('rediss'))}
+      {#if !isFile}<label class="chk"><input type="checkbox" bind:checked={tls} /> Gunakan TLS/SSL</label>{/if}
+      {#if !isFile && (tls || (supportsUri && uri.startsWith('rediss')))}
         <label class="chk sub"><input type="checkbox" bind:checked={skipVerify} /> Lewati verifikasi sertifikat (self-signed)</label>
       {/if}
 
+      {#if (kind === 'sqlserver' || kind === 'tidb') && readOnly}
+        <p class="note">{KIND_LABEL[kind]} tidak punya transaksi read-only yang ditegakkan server, jadi read-only dijaga lewat pemeriksaan teks query. Untuk jaminan penuh, pakai login dengan hak baca saja.</p>
+      {/if}
       <fieldset class="safety">
         <legend>Keamanan dan batas</legend>
         <label class="chk"><input type="checkbox" bind:checked={readOnly} /> Mode read-only (disarankan)</label>

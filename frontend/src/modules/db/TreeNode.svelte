@@ -2,6 +2,7 @@
   import TreeNode from './TreeNode.svelte';
   import RedisKeys from './RedisKeys.svelte';
   import Glyph from './Glyph.svelte';
+  import ContextMenu from './ContextMenu.svelte';
   import { errMsg, type DbConn } from './client';
   import type { TNode } from './tree';
 
@@ -11,6 +12,13 @@
   let loading = $state(false);
   let err = $state<string | null>(null);
   let children = $state<TNode[] | null>(null);
+  let menuAt = $state<{ x: number; y: number } | null>(null);
+
+  function onContext(e: MouseEvent) {
+    if (!node.menu) return;
+    e.preventDefault();
+    menuAt = { x: e.clientX, y: e.clientY };
+  }
 
   async function ensureLoaded() {
     if (children !== null || loading || !node.load) return;
@@ -44,7 +52,7 @@
 </script>
 
 <div class="node">
-  <div class="row" class:muted={node.muted} style:padding-left={`${6 + depth * 12}px`}>
+  <div class="row" class:muted={node.muted} style:padding-left={`${6 + depth * 12}px`} oncontextmenu={onContext} role="presentation">
     {#if node.branch}
       <button type="button" class="chev" aria-label={open ? 'Ciutkan' : 'Buka'} aria-expanded={open} onclick={toggle}>{open ? '▾' : '▸'}</button>
     {:else}
@@ -57,6 +65,9 @@
       {#each node.tags ?? [] as t (t)}<span class="tag" class:pk={t === 'PK'}>{t}</span>{/each}
     </button>
   </div>
+  {#if menuAt && node.menu}
+    <ContextMenu x={menuAt.x} y={menuAt.y} items={node.menu} onClose={() => (menuAt = null)} />
+  {/if}
   {#if open}
     {#if node.redisDb !== undefined}
       <RedisKeys {conn} db={node.redisDb} depth={depth + 1} />
