@@ -15,7 +15,7 @@ import (
 )
 
 func init() {
-	registerDriver(KindMySQL, func(c Connection) (Driver, error) {
+	newMySQL := func(c Connection) (Driver, error) {
 		cfg := mysql.NewConfig()
 		cfg.User = c.User
 		cfg.Passwd = c.Password
@@ -37,7 +37,10 @@ func init() {
 		db.SetMaxIdleConns(2)
 		db.SetConnMaxIdleTime(2 * time.Minute)
 		return &myDriver{c: c, db: db}, nil
-	})
+	}
+	for _, k := range []Kind{KindMySQL, KindMariaDB, KindTiDB} {
+		registerDriver(k, newMySQL)
+	}
 }
 
 type myDriver struct {
@@ -51,6 +54,9 @@ func (d *myDriver) Ping(ctx context.Context) (string, error) {
 	var v string
 	if err := d.db.QueryRowContext(ctx, "SELECT VERSION()").Scan(&v); err != nil {
 		return "", err
+	}
+	if strings.Contains(strings.ToLower(v), "tidb") {
+		return "TiDB " + v, nil
 	}
 	if strings.Contains(strings.ToLower(v), "mariadb") {
 		return "MariaDB " + v, nil
@@ -203,7 +209,9 @@ func (d *myDriver) Query(ctx context.Context, req QueryReq, limit int) (*Result,
 	_, _ = conn.ExecContext(ctx, fmt.Sprintf("SET SESSION max_execution_time = %d", req.Timeout().Milliseconds()))
 	_, _ = conn.ExecContext(ctx, fmt.Sprintf("SET SESSION max_statement_time = %d", int(req.Timeout().Seconds())))
 
-	if req.ReadOnly() {
+	// TiDB hanya menyediakan START TRANSACTION READ ONLY sebagai noop (ditolak secara bawaan),
+	// jadi di sana read-only hanya dijaga PrepareSQL.
+	if req.ReadOnly() && d.c.Kind != KindTiDB {
 		if _, err := conn.ExecContext(ctx, "START TRANSACTION READ ONLY"); err != nil {
 			return nil, err
 		}

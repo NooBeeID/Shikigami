@@ -1,13 +1,16 @@
-import type { Cell, QueryResult } from './client';
+import { dialect, type Cell, type QueryResult, type SqlKind } from './client';
 
 /** Pengutip identifier SQL menurut jenis. */
-export function QuoteIdent(kind: 'postgres' | 'mysql'): (s: string) => string {
-  return kind === 'mysql' ? (s) => '`' + s.replace(/`/g, '``') + '`' : (s) => '"' + s.replace(/"/g, '""') + '"';
+export function QuoteIdent(kind: SqlKind): (s: string) => string {
+  const d = dialect(kind);
+  if (d === 'mysql') return (s) => '`' + s.replace(/`/g, '``') + '`';
+  if (d === 'sqlserver') return (s) => '[' + s.replace(/]/g, ']]') + ']';
+  return (s) => '"' + s.replace(/"/g, '""') + '"';
 }
 
 export function isNumericType(t: string | undefined): boolean {
   if (!t) return false;
-  return /^(u?int\d*|tinyint|smallint|mediumint|bigint|integer|serial|float\d*|double|real|numeric|decimal|money|oid|year)/i.test(t.replace(/^unsigned\s+/i, ''));
+  return /^(u?int\d*|tinyint|smallint|mediumint|bigint|integer|serial|float\d*|double|real|numeric|decimal|money|smallmoney|oid|year|number|binary_(float|double))/i.test(t.replace(/^unsigned\s+/i, ''));
 }
 
 /** Teks sel untuk tampilan datar (salin/CSV). NULL -> kosong. */

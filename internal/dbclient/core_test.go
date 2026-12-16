@@ -102,7 +102,7 @@ func TestNormalize(t *testing.T) {
 	if _, err := Normalize(Connection{Kind: KindPostgres}); err == nil {
 		t.Error("nama kosong harus ditolak")
 	}
-	if _, err := Normalize(Connection{Name: "x", Kind: "oracle"}); err == nil {
+	if _, err := Normalize(Connection{Name: "x", Kind: "cassandra"}); err == nil {
 		t.Error("jenis asing harus ditolak")
 	}
 	if _, err := Normalize(Connection{Name: "x", Kind: KindMySQL, URI: "mysql://x"}); err == nil {

@@ -243,7 +243,7 @@ func (m *Manager) Query(ctx context.Context, req QueryReq) (*Result, error) {
 			limit = MaxRowLimit
 		}
 	}
-	if c.Kind == KindPostgres || c.Kind == KindMySQL {
+	if isSQLKind(c.Kind) {
 		text, err := PrepareSQL(c.Kind, req.Text, req.readOnly)
 		if err != nil {
 			return nil, err
