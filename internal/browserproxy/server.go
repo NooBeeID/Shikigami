@@ -15,6 +15,7 @@ type Server struct {
 	alMu     sync.RWMutex
 	al       Allowlist
 	sessions *sessionStore
+	emu      profileStore
 
 	mu   sync.Mutex
 	ln   net.Listener
@@ -89,6 +90,7 @@ func (s *Server) Close(sessionID string) {
 	if _, ok := s.sessions.get(sessionID); !ok {
 		return
 	}
+	s.emu.delete(sessionID)
 	if s.sessions.remove(sessionID) == 0 && s.hs != nil {
 		s.hs.Close()
 		s.ln, s.hs, s.addr = nil, nil, ""

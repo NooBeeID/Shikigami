@@ -89,6 +89,7 @@ func (h *handler) serveHTTP(w http.ResponseWriter, r *http.Request, c rewriteCtx
 	out.Header = r.Header.Clone()
 	stripHopByHop(out.Header)
 	out.Header.Set("Accept-Encoding", "identity")
+	h.s.applyProfileHeaders(out, c.sessionID)
 	if out.Header.Get("Origin") != "" {
 		out.Header.Set("Origin", c.targetOrigin())
 	}
@@ -162,6 +163,7 @@ func (h *handler) serveHTTP(w http.ResponseWriter, r *http.Request, c rewriteCtx
 		if r.URL.RawQuery != "" {
 			docPath += "?" + r.URL.RawQuery
 		}
+		c.emuScript = h.s.emulationInject(c.sessionID)
 		edited := editHTML(buf, c, docPath)
 		hdr.Set("Content-Length", strconv.Itoa(len(edited)))
 		w.WriteHeader(resp.StatusCode)

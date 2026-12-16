@@ -23,6 +23,7 @@ var (
 
 type rewriteCtx struct {
 	addr, sessionID, scheme, host string
+	emuScript                     string
 }
 
 // proxyPathBase mengembalikan /p/<id>/<hostSegment>/ (berakhiran "/").
@@ -163,6 +164,7 @@ func editHTML(src []byte, c rewriteCtx, docPath string) []byte {
 	inject := `<base href="` + html.EscapeString(docPath) + `">` +
 		`<script type="importmap">` + impStr + `</script>` +
 		`<script>` + js + `</script>`
+	inject += c.emuScript
 
 	// 3. Titik sisip.
 	pos := 0

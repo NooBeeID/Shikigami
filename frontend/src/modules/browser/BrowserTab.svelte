@@ -10,7 +10,7 @@
   import { historyFor, dropHistory, canBack, canForward, current } from './history';
   import { subscribeNav } from './messages';
   import NavBar from './NavBar.svelte';
-  import { browserExtensions } from './extensions';
+  import { browserExtensions, onBrowserReloadRequest } from './extensions';
 
   // Titik ekstensi untuk tiket berikutnya:
   // - toolbarExtra: snippet tanpa argumen, diteruskan ke NavBar sebagai `extra`.
@@ -45,6 +45,7 @@
   let persistTimer: ReturnType<typeof setTimeout> | undefined;
   let pendingPersist: { url: string; title: string } | null = null;
   let unsubNav: (() => void) | undefined;
+  let unsubReload: (() => void) | undefined;
 
   function messageOf(e: unknown): string {
     const m = e instanceof Error ? e.message : String(e);
@@ -176,6 +177,7 @@
       getSource: () => iframeEl?.contentWindow,
       onNav,
     });
+    unsubReload = onBrowserReloadRequest(tabId, () => onReload());
   });
 
   // Penangguhan iframe untuk tab tidak terlihat (kecuali terkunci).
@@ -212,6 +214,7 @@
     clearTimeout(suspendTimer);
     flushPersist();
     unsubNav?.();
+    unsubReload?.();
     // Tunda satu tick: pindah pane/drag bisa memasang ulang tab; lepas sesi hanya bila tab hilang dari layout.
     setTimeout(() => {
       if (findTab(get(layout), (t) => t.id === tabId)) return;
@@ -234,18 +237,20 @@
 
 {#snippet registeredToolbar()}
   {#if $browserExtensions.toolbarExtra}{@const C = $browserExtensions.toolbarExtra}<C {pane} {paneId} />{/if}
+  {#each $browserExtensions.toolbarExtras as X}<X {pane} {paneId} />{/each}
 {/snippet}
 
 <div class="browser-tab" hidden={!visible} bind:this={rootEl}>
   <NavBar {tabId} url={currentUrl} {loading} {error}
     canBack={canBack($hist)} canForward={canForward($hist)} {locked}
     {onBack} {onForward} {onReload} {onStop} {onNavigate}
-    {onOpenExternal} {onToggleLock} {onRetry} extra={toolbarExtra ?? ($browserExtensions.toolbarExtra ? registeredToolbar : undefined)} />
+    {onOpenExternal} {onToggleLock} {onRetry} extra={toolbarExtra ?? (($browserExtensions.toolbarExtra || $browserExtensions.toolbarExtras.length) ? registeredToolbar : undefined)} />
   <div class="viewport">
     {#if viewportWrapper}{@render viewportWrapper(frame)}
     {:else if $browserExtensions.viewportWrapper}{@const W = $browserExtensions.viewportWrapper}<W {pane} {paneId}>{@render frame()}</W>
     {:else}{@render frame()}{/if}
   </div>
+  {#each $browserExtensions.belowViewport as B}<B {pane} {paneId} />{/each}
 </div>
 
 <style>

@@ -2,6 +2,7 @@ import { writable, type Readable, type Writable } from 'svelte/store';
 import type { Tab } from '../layout/model';
 import { openBrowser, closeBrowser } from './client';
 import { normalizeUrl, dedupeKey } from './tabs';
+import { runSessionHooks } from './extensions';
 
 interface RuntimeSession { sessionId: string; proxyUrl: string }
 interface Entry extends RuntimeSession { url: string } // url yang membentuk proxyUrl
@@ -42,7 +43,7 @@ export function openExternal(url: string): void {
   else window.open(url, '_blank', 'noopener');
 }
 
-async function openFor(tabId: string, url: string, key: string): Promise<RuntimeSession> {
+async function openFor(tabId: string, url: string, key: string, tab: Tab): Promise<RuntimeSession> {
   const gen = gens.get(tabId) ?? 0;
   const cur = entries.get(tabId);
   if (cur && dedupeKey(cur.url) === key) {
@@ -61,6 +62,7 @@ async function openFor(tabId: string, url: string, key: string): Promise<Runtime
     }
   }
   const s = await openBrowser(url);
+  await runSessionHooks({ ...tab, url }, s);
   if ((gens.get(tabId) ?? 0) !== gen) {
     void closeBrowser(s.sessionId).catch(() => {});
     throw new Error('Sesi dibatalkan.');
@@ -82,7 +84,7 @@ export async function ensureSession(tab: Tab): Promise<RuntimeSession> {
 
   const run = async (): Promise<RuntimeSession> => {
     if (existing) await existing.promise.catch(() => {});
-    return openFor(tabId, url, key);
+    return openFor(tabId, url, key, tab);
   };
   const promise = run();
   const entry = { key, promise };

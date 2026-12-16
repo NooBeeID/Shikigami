@@ -5,6 +5,7 @@ import BrowserTab from './BrowserTab.svelte';
 import { hostOf } from './client';
 import { openBrowserTab } from './tabs';
 import { registerResponsive } from './responsive';
+import { registerEmulation } from './emulation';
 
 // Modul dimuat otomatis lewat import.meta.glob('./modules/*/index.ts'); tidak ada edit di main.ts.
 
@@ -19,6 +20,7 @@ registerPaneKind({
 });
 
 registerResponsive();
+registerEmulation();
 
 registerPaletteAction({
   id: 'browser.open-url',

@@ -10,5 +10,6 @@ func init() {
 		server := browserproxy.NewServer(browserproxy.DefaultAllowlist{})
 		d.Provide("browser.server", server)
 		browserproxy.RegisterIPC(srv, server)
+		browserproxy.RegisterEmulationIPC(srv, server)
 	})
 }

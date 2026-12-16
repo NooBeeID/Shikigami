@@ -2,7 +2,7 @@
 id: internal-browser-ticket-06-browser-emulation
 title: Browser emulation: UA, touch, DPR, console (fase 2)
 spec: docs/superpowers/specs/2026-12-16-internal-browser-design.md
-status: ready
+status: implemented
 wave: 5
 depends_on: [internal-browser-ticket-05-browser-responsive]
 ---

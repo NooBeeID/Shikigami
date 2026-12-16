@@ -75,6 +75,7 @@ func (h *handler) serveWebSocket(w http.ResponseWriter, r *http.Request, c rewri
 		reqPath += "?" + r.URL.RawQuery
 	}
 	hdr := r.Header.Clone()
+	h.s.applyProfileToHeader(hdr, c.sessionID)
 	if hdr.Get("Origin") != "" {
 		hdr.Set("Origin", c.targetOrigin())
 	}
