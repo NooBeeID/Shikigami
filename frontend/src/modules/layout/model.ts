@@ -1,6 +1,11 @@
 // Model pohon pane: tipe dan fungsi murni (tanpa IPC, tanpa mutasi masukan).
 
-export type PaneKind = 'terminal' | 'file' | 'thread' | 'lark-board' | 'lark-doc' | 'git-mr' | 'git-pipeline' | 'review' | 'docker-container'; // string terbuka lewat registerPaneKind
+export type PaneKind = 'terminal' | 'file' | 'thread' | 'lark-board' | 'lark-doc' | 'git-mr' | 'git-pipeline' | 'review' | 'docker-container' | 'browser'; // string terbuka lewat registerPaneKind
+export interface BrowserConfig {
+  viewport?: { preset: string; width: number; height: number; rotated: boolean; zoom: number | string };
+  locked?: boolean;
+  profile?: Record<string, unknown>;
+}
 export interface Tab {
   id: string; // prefix 't_'
   kind: PaneKind;
@@ -8,6 +13,8 @@ export interface Tab {
   projectId?: string;
   provider?: string;
   filePath?: string;
+  url?: string; // untuk tab browser
+  browserConfig?: BrowserConfig;
   threadId?: string;
   workspaceId?: string; // untuk tab file
   root?: string; // root eksplisit untuk tab file read-only (mis. direktori grimoire)
@@ -46,12 +53,14 @@ export interface LayoutDoc {
 export type DropZone = 'top' | 'bottom' | 'left' | 'right' | 'center';
 export type SplitPath = string;
 export interface NewLeaf {
+  browserConfig?: BrowserConfig;
   kind: PaneKind;
   threadAgent?: boolean;
   sessionId?: string;
   projectId?: string;
   provider?: string;
   filePath?: string;
+  url?: string;
   threadId?: string;
   workspaceId?: string;
   root?: string;
@@ -171,6 +180,8 @@ export function makeLeaf(nl: NewLeaf): Tab {
   if (nl.projectId !== undefined) leaf.projectId = nl.projectId;
   if (nl.provider !== undefined) leaf.provider = nl.provider;
   if (nl.filePath !== undefined) leaf.filePath = nl.filePath;
+  if (nl.url !== undefined) leaf.url = nl.url;
+  if (nl.browserConfig !== undefined) leaf.browserConfig = nl.browserConfig;
   if (nl.threadId !== undefined) leaf.threadId = nl.threadId;
   if (nl.workspaceId !== undefined) leaf.workspaceId = nl.workspaceId;
   if (nl.root !== undefined) leaf.root = nl.root;
@@ -229,6 +240,7 @@ function sameContent(nl: NewLeaf, t: Tab): boolean {
     return nl.kind === t.kind && nl.reviewSessionId !== undefined && t.reviewSessionId === nl.reviewSessionId && t.filePath === nl.filePath;
   }
   if (nl.kind === 'docker-container') return t.kind === 'docker-container' && nl.sourceId !== undefined && t.sourceId === nl.sourceId;
+  if (nl.kind === 'browser') return t.kind === 'browser' && nl.url !== undefined && t.url === nl.url;
   if (nl.sessionId !== undefined && t.sessionId === nl.sessionId) return true;
   if (nl.filePath !== undefined && t.filePath === nl.filePath && t.projectId === nl.projectId) return true;
   if (nl.threadId !== undefined && t.threadId === nl.threadId) return true;
@@ -258,6 +270,23 @@ export function activateTab(doc: LayoutDoc, paneId: string, tabId: string): Layo
   const pane = findLeaf(doc, paneId);
   if (!pane || !pane.tabs.some((t) => t.id === tabId) || pane.activeTabId === tabId) return doc;
   return mapLeaf(doc, paneId, (l) => ({ ...l, activeTabId: tabId }));
+}
+
+export type TabPatch = Partial<Pick<Tab, 'url' | 'title' | 'browserConfig'>>;
+
+export function updateTab(doc: LayoutDoc, paneId: string, tabId: string, patch: TabPatch): LayoutDoc {
+  const tab = findLeaf(doc, paneId)?.tabs.find((x) => x.id === tabId);
+  if (!tab) return doc;
+  const next: Tab = { ...tab };
+  let changed = false;
+  if (typeof patch.url === 'string' && patch.url !== tab.url) { next.url = patch.url; changed = true; }
+  if (typeof patch.title === 'string' && patch.title !== tab.title) { next.title = patch.title; changed = true; }
+  if (patch.browserConfig && typeof patch.browserConfig === 'object' && JSON.stringify(patch.browserConfig) !== JSON.stringify(tab.browserConfig)) {
+    next.browserConfig = patch.browserConfig;
+    changed = true;
+  }
+  if (!changed) return doc;
+  return mapLeaf(doc, paneId, (l) => ({ ...l, tabs: l.tabs.map((x) => (x.id === tabId ? next : x)) }));
 }
 
 export function renameTab(doc: LayoutDoc, paneId: string, tabId: string, title: string): LayoutDoc {

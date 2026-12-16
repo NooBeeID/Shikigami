@@ -6,6 +6,7 @@ import PresetsPage from './PresetsPage.svelte';
 import AboutPage from './AboutPage.svelte';
 import SettingsModal from './SettingsModal.svelte';
 import './agents';
+import './browser';
 
 // Tiket 02 menimpa halaman `connectors` lewat registerSettingsPage (id sama).
 registerSettingsPage({ id: 'connectors', title: 'Connector', order: 10, component: ConnectorsPlaceholder });
