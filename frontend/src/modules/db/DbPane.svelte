@@ -34,7 +34,7 @@
     </div>
     {#key conn.id + pane.viewId}
       {#if isSqlKind(conn.kind)}
-        <SqlView {conn} {target} {visible} />
+        <SqlView {conn} {target} {visible} tabId={pane.id} />
       {:else if conn.kind === 'mongodb'}
         <MongoView {conn} {target} {visible} />
       {:else if target.t === 'key'}

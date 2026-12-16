@@ -9,7 +9,7 @@
   import SqlEditor from './SqlEditor.svelte';
   import { SchemaCache } from './completion';
 
-  let { conn, target, visible }: { conn: DbConn; target: Target; visible: boolean } = $props();
+  let { conn, target, visible, tabId }: { conn: DbConn; target: Target; visible: boolean; tabId?: string } = $props();
 
   // Tab dikunci ke satu koneksi/target (DbPane me-remount lewat {#key}); nilai awal sengaja diambil sekali.
   const init = untrack(() => {
@@ -27,7 +27,28 @@
   interface StmtResult { sql: string; result?: QueryResult; error?: string }
 
   let database = $state(init.db);
-  let text = $state(untrack(() => (target.t === 'query' && target.sql ? target.sql : '')));
+  // Draft editor disimpan per tab agar tidak hilang saat pindah workspace / tab di-remount.
+  const draftKey = untrack(() => (tabId ? 'shikigami.db.draft.' + tabId : ''));
+  const baseline = untrack(() =>
+    target.t === 'table'
+      ? selectAll(sqlKind, target.schema, target.table, Math.min(Number(init.limit) || 500, 500))
+      : target.t === 'query' && target.sql
+        ? target.sql
+        : '',
+  );
+  const draft = (() => {
+    try { return draftKey ? localStorage.getItem(draftKey) : null; } catch { return null; }
+  })();
+  let text = $state(draft ?? baseline);
+
+  $effect(() => {
+    const v = text;
+    if (!draftKey) return;
+    try {
+      if (v === baseline) localStorage.removeItem(draftKey);
+      else localStorage.setItem(draftKey, v);
+    } catch { /* abaikan */ }
+  });
   let limit = $state(init.limit);
   let running = $state(false);
   let results = $state<StmtResult[]>([]);
@@ -103,8 +124,9 @@
 
   onMount(() => {
     void schema.load();
+    // Ada draft hasil editan: tampilkan apa adanya, jangan dijalankan otomatis (bisa berisi query tulis).
+    if (draft !== null) return;
     if (target.t === 'table') {
-      text = selectAll(sqlKind, target.schema, target.table, Math.min(Number(limit) || 500, 500));
       untrack(() => void run());
     } else if (target.t === 'query' && target.sql && target.autorun) {
       untrack(() => void run());
