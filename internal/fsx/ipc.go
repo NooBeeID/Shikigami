@@ -137,6 +137,20 @@ func Register(srv *ipc.Server) (closeFn func()) {
 		}
 		return res, nil
 	})
+	srv.Register("fs.savePaste", func(ctx context.Context, params json.RawMessage) (any, error) {
+		var p struct {
+			Data string `json:"data"`
+			Ext  string `json:"ext"`
+		}
+		if err := decode(params, &p); err != nil {
+			return nil, err
+		}
+		path, err := SavePaste(p.Data, p.Ext)
+		if err != nil {
+			return nil, toIPCError(err)
+		}
+		return map[string]string{"path": path}, nil
+	})
 	srv.Register("fs.watch", func(ctx context.Context, params json.RawMessage) (any, error) {
 		var p watchParams
 		if err := decode(params, &p); err != nil {
