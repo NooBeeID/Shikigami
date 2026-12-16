@@ -4,6 +4,7 @@ import type { Tab } from '../layout/model';
 import BrowserTab from './BrowserTab.svelte';
 import { hostOf } from './client';
 import { openBrowserTab } from './tabs';
+import { registerResponsive } from './responsive';
 
 // Modul dimuat otomatis lewat import.meta.glob('./modules/*/index.ts'); tidak ada edit di main.ts.
 
@@ -16,6 +17,8 @@ registerPaneKind({
   component: BrowserTab,
   titleFor: (t: Tab) => t.title || hostOf(t.url) || 'Browser',
 });
+
+registerResponsive();
 
 registerPaletteAction({
   id: 'browser.open-url',

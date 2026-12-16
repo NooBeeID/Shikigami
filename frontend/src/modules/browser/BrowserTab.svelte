@@ -10,6 +10,7 @@
   import { historyFor, dropHistory, canBack, canForward, current } from './history';
   import { subscribeNav } from './messages';
   import NavBar from './NavBar.svelte';
+  import { browserExtensions } from './extensions';
 
   // Titik ekstensi untuk tiket berikutnya:
   // - toolbarExtra: snippet tanpa argumen, diteruskan ke NavBar sebagai `extra`.
@@ -231,13 +232,19 @@
   {:else if !currentUrl}<div class="hint">Masukkan URL pada address bar lalu tekan Enter.</div>{/if}
 {/snippet}
 
+{#snippet registeredToolbar()}
+  {#if $browserExtensions.toolbarExtra}{@const C = $browserExtensions.toolbarExtra}<C {pane} {paneId} />{/if}
+{/snippet}
+
 <div class="browser-tab" hidden={!visible} bind:this={rootEl}>
   <NavBar {tabId} url={currentUrl} {loading} {error}
     canBack={canBack($hist)} canForward={canForward($hist)} {locked}
     {onBack} {onForward} {onReload} {onStop} {onNavigate}
-    {onOpenExternal} {onToggleLock} {onRetry} extra={toolbarExtra} />
+    {onOpenExternal} {onToggleLock} {onRetry} extra={toolbarExtra ?? ($browserExtensions.toolbarExtra ? registeredToolbar : undefined)} />
   <div class="viewport">
-    {#if viewportWrapper}{@render viewportWrapper(frame)}{:else}{@render frame()}{/if}
+    {#if viewportWrapper}{@render viewportWrapper(frame)}
+    {:else if $browserExtensions.viewportWrapper}{@const W = $browserExtensions.viewportWrapper}<W {pane} {paneId}>{@render frame()}</W>
+    {:else}{@render frame()}{/if}
   </div>
 </div>
 

@@ -2,7 +2,7 @@
 id: internal-browser-ticket-05-browser-responsive
 title: Browser responsive: preset device dan ukuran viewport
 spec: docs/superpowers/specs/2026-12-16-internal-browser-design.md
-status: ready
+status: implemented
 wave: 4
 depends_on: [internal-browser-ticket-02-browser-tab]
 ---
