@@ -165,6 +165,12 @@ func (h *handler) serveHTTP(w http.ResponseWriter, r *http.Request, c rewriteCtx
 		}
 		c.emuScript = h.s.emulationInject(c.sessionID)
 		edited := editHTML(buf, c, docPath)
+		// HTML hasil suntikan bergantung pada profil emulasi sesi. Tanpa ini browser
+		// memvalidasi ulang ke upstream (304) dan memakai salinan lama berisi profil lama.
+		hdr.Set("Cache-Control", "no-store")
+		hdr.Del("ETag")
+		hdr.Del("Last-Modified")
+		hdr.Del("Expires")
 		hdr.Set("Content-Length", strconv.Itoa(len(edited)))
 		w.WriteHeader(resp.StatusCode)
 		w.Write(edited)

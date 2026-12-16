@@ -106,11 +106,11 @@
 <style>
   .navbar { flex: none; }
   .toolbar {
-    flex: none; display: flex; gap: 6px; align-items: center; padding: 6px 8px;
+    flex: none; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 6px 8px;
     border-bottom: 1px solid var(--border, #333); background: var(--bg-elev, #222);
   }
   .address {
-    flex: 1; min-width: 0; font-family: monospace; font-size: 13px;
+    flex: 1 1 220px; min-width: 160px; font-family: monospace; font-size: 13px;
     padding: 4px 8px; border: 1px solid var(--border, #333); border-radius: 4px;
     background: var(--bg, #181818); color: var(--fg, #ddd);
   }
