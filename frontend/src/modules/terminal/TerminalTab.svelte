@@ -26,6 +26,7 @@
   import TerminalVaultMenu from '../vault/TerminalVaultMenu.svelte';
   import type { VaultEntry } from '../vault/client';
   import PromptBar from './PromptBar.svelte';
+  import OpenInBrowser from './OpenInBrowser.svelte';
   import { isPromptBarOpen, normalizePromptText, setPromptBarOpen } from './prompt-bar-state';
   import { hint, matchMod } from '../../lib/platform';
 
@@ -413,6 +414,7 @@
     <PromptBar bind:value={barText} disabled={barEnded} onsend={(t) => sendFromBar(t)} onclose={() => setBar(false)} />
   {/if}
   {#if vaultMenu}<TerminalVaultMenu items={vaultMenu.items} index={vaultMenu.index} prefix={vaultMenu.prefix} onpick={(n) => pickVault(n)} />{/if}
+  <OpenInBrowser {sessionId} active={visible} />
 </div>
 <svelte:window onpointerdown={() => (menu = null)} onkeydown={(e) => { if (e.key === 'Escape') menu = null; }} onblur={() => (menu = null)} />
 {#if menu}
