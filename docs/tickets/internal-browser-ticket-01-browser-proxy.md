@@ -2,7 +2,7 @@
 id: internal-browser-ticket-01-browser-proxy
 title: Browser proxy: reverse proxy loopback + tab browser dasar
 spec: docs/superpowers/specs/2026-12-16-internal-browser-design.md
-status: ready
+status: implemented
 wave: 1
 depends_on: []
 ---

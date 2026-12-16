@@ -1,6 +1,6 @@
 // Model pohon pane: tipe dan fungsi murni (tanpa IPC, tanpa mutasi masukan).
 
-export type PaneKind = 'terminal' | 'file' | 'thread' | 'lark-board' | 'lark-doc' | 'git-mr' | 'git-pipeline' | 'review' | 'docker-container'; // string terbuka lewat registerPaneKind
+export type PaneKind = 'terminal' | 'file' | 'thread' | 'lark-board' | 'lark-doc' | 'git-mr' | 'git-pipeline' | 'review' | 'docker-container' | 'browser'; // string terbuka lewat registerPaneKind
 export interface Tab {
   id: string; // prefix 't_'
   kind: PaneKind;
@@ -8,6 +8,7 @@ export interface Tab {
   projectId?: string;
   provider?: string;
   filePath?: string;
+  url?: string; // untuk tab browser
   threadId?: string;
   workspaceId?: string; // untuk tab file
   root?: string; // root eksplisit untuk tab file read-only (mis. direktori grimoire)
@@ -52,6 +53,7 @@ export interface NewLeaf {
   projectId?: string;
   provider?: string;
   filePath?: string;
+  url?: string;
   threadId?: string;
   workspaceId?: string;
   root?: string;
@@ -171,6 +173,7 @@ export function makeLeaf(nl: NewLeaf): Tab {
   if (nl.projectId !== undefined) leaf.projectId = nl.projectId;
   if (nl.provider !== undefined) leaf.provider = nl.provider;
   if (nl.filePath !== undefined) leaf.filePath = nl.filePath;
+  if (nl.url !== undefined) leaf.url = nl.url;
   if (nl.threadId !== undefined) leaf.threadId = nl.threadId;
   if (nl.workspaceId !== undefined) leaf.workspaceId = nl.workspaceId;
   if (nl.root !== undefined) leaf.root = nl.root;
@@ -229,6 +232,7 @@ function sameContent(nl: NewLeaf, t: Tab): boolean {
     return nl.kind === t.kind && nl.reviewSessionId !== undefined && t.reviewSessionId === nl.reviewSessionId && t.filePath === nl.filePath;
   }
   if (nl.kind === 'docker-container') return t.kind === 'docker-container' && nl.sourceId !== undefined && t.sourceId === nl.sourceId;
+  if (nl.kind === 'browser') return t.kind === 'browser' && nl.url !== undefined && t.url === nl.url;
   if (nl.sessionId !== undefined && t.sessionId === nl.sessionId) return true;
   if (nl.filePath !== undefined && t.filePath === nl.filePath && t.projectId === nl.projectId) return true;
   if (nl.threadId !== undefined && t.threadId === nl.threadId) return true;
