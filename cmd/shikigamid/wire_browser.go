@@ -7,6 +7,8 @@ import (
 
 func init() {
 	RegisterModule("browser", func(srv *ipc.Server, d *Deps) {
-		browserproxy.RegisterIPC(srv, browserproxy.NewServer(browserproxy.DefaultAllowlist{}))
+		server := browserproxy.NewServer(browserproxy.DefaultAllowlist{})
+		d.Provide("browser.server", server)
+		browserproxy.RegisterIPC(srv, server)
 	})
 }

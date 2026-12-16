@@ -2,7 +2,7 @@
 id: internal-browser-ticket-03-browser-allowlist
 title: Browser allowlist host + halaman pengaturan
 spec: docs/superpowers/specs/2026-12-16-internal-browser-design.md
-status: ready
+status: implemented
 wave: 3
 depends_on: [internal-browser-ticket-02-browser-tab]
 ---

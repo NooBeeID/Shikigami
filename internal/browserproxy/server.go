@@ -12,6 +12,7 @@ import (
 
 // Server adalah reverse proxy loopback dengan start malas.
 type Server struct {
+	alMu     sync.RWMutex
 	al       Allowlist
 	sessions *sessionStore
 
@@ -101,6 +102,20 @@ func (s *Server) Addr() string {
 	return s.addr
 }
 
-func (s *Server) allowlist() Allowlist { return s.al }
+func (s *Server) allowlist() Allowlist {
+	s.alMu.RLock()
+	defer s.alMu.RUnlock()
+	return s.al
+}
+
+// SetAllowlist mengganti allowlist; berlaku untuk permintaan berikutnya. nil = DefaultAllowlist.
+func (s *Server) SetAllowlist(al Allowlist) {
+	if al == nil {
+		al = DefaultAllowlist{}
+	}
+	s.alMu.Lock()
+	s.al = al
+	s.alMu.Unlock()
+}
 
 func (s *Server) lookupSession(id string) (Session, bool) { return s.sessions.get(id) }
