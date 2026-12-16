@@ -17,7 +17,7 @@
     type OutputEvent,
   } from './terminal-client';
   import { currentTerminalFontSize, registerTerminalInstance, zoomedFontSize } from './font-scale';
-  import { registerTerminalPaste } from './paste';
+  import { registerTerminalPaste, savePastedFile, pastedFiles, formatDroppedPaths } from './paste';
   import { registerTerminalLinks } from './links';
   import { applyStickyMods } from '../../lib/mobile';
   import { get } from 'svelte/store';
@@ -182,6 +182,24 @@
       e.preventDefault();
       menu = { x: e.clientX, y: e.clientY, hasSel: term.hasSelection() };
     };
+    // Tempel gambar/file (mis. screenshot di clipboard): simpan ke berkas sementara lalu ketik
+    // path-nya, supaya agent (Claude Code) bisa membacanya. Teks biasa tetap lewat xterm.
+    const onPasteFiles = (e: ClipboardEvent) => {
+      const files = pastedFiles(e);
+      if (files.length === 0) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (ended) return;
+      void (async () => {
+        try {
+          const paths = await Promise.all(files.map((f) => savePastedFile(f)));
+          if (!ended) term.paste(formatDroppedPaths(paths));
+        } catch (err) {
+          showToast('Gagal menempel file: ' + (err instanceof Error ? err.message : String(err)), 'error');
+        }
+      })();
+    };
+    host.addEventListener('paste', onPasteFiles, true);
     host.addEventListener('mouseup', onMouseUp);
     host.addEventListener('contextmenu', onContext);
     const fit = new FitAddon();
@@ -204,10 +222,11 @@
       safeFit();
     };
     tryOpen();
+    // Ubah font/zoom: ukuran sel xterm baru terukur ulang di frame berikutnya, jadi fit
+    // sinkron memakai metrik lama (kolom/baris salah, panel tampak rusak). Pakai refitSettled.
     const unregisterFont = registerTerminalInstance(term, () => {
       if (!visibleNow || !opened) return;
-      safeFit();
-      sendResize();
+      refitSettled();
     });
 
     // Antrian tulis saat tersembunyi.
@@ -324,10 +343,7 @@
     };
     setFontSize = (n) => {
       term.options.fontSize = zoomedFontSize(n);
-      if (visibleNow && opened) {
-        safeFit();
-        sendResize();
-      }
+      if (visibleNow && opened) refitSettled();
     };
 
     // fit() memakai ukuran sel xterm yang ter-cache; xterm mengukur ulang sel
@@ -364,6 +380,7 @@
     return () => {
       disposed = true;
       disposeToggle();
+      host.removeEventListener('paste', onPasteFiles, true);
       host.removeEventListener('mouseup', onMouseUp);
       host.removeEventListener('contextmenu', onContext);
       doCopy = () => {};

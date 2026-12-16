@@ -1,4 +1,6 @@
 import { isWindows } from '../../lib/platform';
+import { call } from '../../lib/ipc';
+import { bytesToBase64 } from './terminal-client';
 
 // Jembatan untuk menempelkan teks ke terminal sebuah sesi dari luar komponen
 // (mis. saat file dijatuhkan dari Finder ke pane). Memakai term.paste agar
@@ -39,4 +41,26 @@ export function shellEscapePath(p: string, windows: boolean = isWindows): string
 // Beberapa path dipisah spasi, diakhiri satu spasi agar pengguna bisa lanjut mengetik.
 export function formatDroppedPaths(paths: string[]): string {
   return paths.map((p) => shellEscapePath(p)).join(' ') + ' ';
+}
+
+const MIME_EXT: Record<string, string> = {
+  'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp', 'image/bmp': 'bmp', 'application/pdf': 'pdf',
+};
+
+function extOfFile(f: File): string {
+  const m = /\.([A-Za-z0-9]{1,8})$/.exec(f.name || '');
+  return (m ? m[1] : MIME_EXT[f.type] ?? 'bin').toLowerCase();
+}
+
+// Simpan file hasil tempel (mis. screenshot di clipboard) ke berkas sementara di sisi daemon
+// dan kembalikan path-nya, supaya bisa diketik ke sesi sebagai lampiran.
+export async function savePastedFile(f: File): Promise<string> {
+  const bytes = new Uint8Array(await f.arrayBuffer());
+  const r = await call<{ path: string }>('fs.savePaste', { data: bytesToBase64(bytes), ext: extOfFile(f) });
+  return r.path;
+}
+
+// File dari event paste (clipboardData.files), kosong bila yang ditempel hanya teks.
+export function pastedFiles(e: ClipboardEvent): File[] {
+  return Array.from(e.clipboardData?.files ?? []);
 }
