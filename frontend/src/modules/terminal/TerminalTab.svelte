@@ -279,6 +279,10 @@
     let sentRows = 0;
     const sendResize = (force = false) => {
       if (!force && term.cols === sentCols && term.rows === sentRows) return;
+      // Host tersembunyi/runtuh (tab pindah, layout berubah) membuat fit() menghasilkan
+      // ukuran mini. Mengirimnya ke PTY memaksa TUI (mis. Claude Code) menggambar ulang
+      // seluruh percakapan pada lebar sempit, berulang tiap perubahan ukuran.
+      if (term.cols < 10 || term.rows < 3 || host.clientWidth < 40 || host.clientHeight < 40) return;
       sentCols = term.cols;
       sentRows = term.rows;
       resizeSession(id, term.cols, term.rows).catch(() => {});

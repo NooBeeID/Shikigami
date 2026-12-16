@@ -44,6 +44,9 @@ type Bridge struct {
 	cfgErr  error
 
 	hosts hostState
+
+	coOnce sync.Once
+	co     *outputCoalescer
 }
 
 func NewBridge() *Bridge { return &Bridge{} }
@@ -172,8 +175,10 @@ func (b *Bridge) redialAfterStartup(sock string) (*ipc.Client, error) {
 }
 
 // relay tidak boleh mengambil b.mu (dipanggil dari goroutine client).
+// Output terminal digabung per jendela waktu agar webview tidak kebanjiran event.
 func (b *Bridge) relay(topic string, payload json.RawMessage) {
-	b.emit("daemon:event", map[string]any{"topic": topic, "payload": payload})
+	b.coOnce.Do(func() { b.co = newOutputCoalescer(b.emit) })
+	b.co.relay(topic, payload)
 }
 
 func (b *Bridge) drop(c *ipc.Client) {

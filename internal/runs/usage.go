@@ -38,6 +38,9 @@ var (
 
 const maxUsageCache = 128
 
+// maxUsageRead membatasi byte transkrip yang dibaca per panggilan readUsage.
+const maxUsageRead = 16 << 20
+
 // readUsage mengembalikan total usage dan model terakhir dari transkrip agent.
 // Hanya byte baru sejak pembacaan terakhir yang diproses. Fail-soft: berkas tak
 // ada/rusak menghasilkan (nil, "").
@@ -71,7 +74,12 @@ func readUsage(path string) (u *Usage, model string) {
 		if _, err := f.Seek(s.offset, io.SeekStart); err != nil {
 			return nil, ""
 		}
-		data, err := io.ReadAll(io.LimitReader(f, st.Size()-s.offset))
+		// Baca bertahap: transkrip berisi gambar bisa ratusan MB, jangan dimuat sekaligus.
+		want := st.Size() - s.offset
+		if want > maxUsageRead {
+			want = maxUsageRead
+		}
+		data, err := io.ReadAll(io.LimitReader(f, want))
 		if err != nil {
 			return nil, ""
 		}
@@ -79,6 +87,9 @@ func readUsage(path string) (u *Usage, model string) {
 		end := bytes.LastIndexByte(data, '\n') + 1
 		for _, ln := range bytes.Split(data[:end], []byte("\n")) {
 			s.ingest(ln)
+		}
+		if end == 0 && int64(len(data)) >= maxUsageRead {
+			end = len(data) // satu baris melebihi batas: lewati, bukan dibaca ulang selamanya
 		}
 		s.offset += int64(end)
 	}
