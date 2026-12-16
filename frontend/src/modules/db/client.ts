@@ -1,21 +1,33 @@
 import { call } from '../../lib/ipc';
 
-export type DbKind = 'postgres' | 'mysql' | 'sqlserver' | 'oracle' | 'mongodb' | 'redis';
+export type DbKind = 'postgres' | 'mysql' | 'mariadb' | 'tidb' | 'cockroachdb' | 'sqlserver' | 'oracle' | 'sqlite' | 'mongodb' | 'redis';
 
 /** Jenis yang memakai editor SQL. */
-export type SqlKind = 'postgres' | 'mysql' | 'sqlserver' | 'oracle';
-export const isSqlKind = (k: DbKind): k is SqlKind => k === 'postgres' || k === 'mysql' || k === 'sqlserver' || k === 'oracle';
+export type SqlKind = Exclude<DbKind, 'mongodb' | 'redis'>;
+export const isSqlKind = (k: DbKind): k is SqlKind => k !== 'mongodb' && k !== 'redis';
+
+/** Dialek SQL; anggota keluarga mengikuti induknya (MariaDB/TiDB = MySQL, CockroachDB = PostgreSQL). */
+export type Dialect = 'postgres' | 'mysql' | 'sqlserver' | 'oracle' | 'sqlite';
+export function dialect(k: SqlKind): Dialect {
+  if (k === 'mariadb' || k === 'tidb') return 'mysql';
+  if (k === 'cockroachdb') return 'postgres';
+  return k;
+}
 
 export const KIND_LABEL: Record<DbKind, string> = {
   postgres: 'PostgreSQL',
   mysql: 'MySQL',
+  mariadb: 'MariaDB',
+  tidb: 'TiDB',
+  cockroachdb: 'CockroachDB',
+  sqlite: 'SQLite',
   sqlserver: 'SQL Server',
   oracle: 'Oracle',
   mongodb: 'MongoDB',
   redis: 'Redis',
 };
-export const KIND_SHORT: Record<DbKind, string> = { postgres: 'PG', mysql: 'MY', sqlserver: 'MS', oracle: 'OR', mongodb: 'MG', redis: 'RD' };
-export const DEFAULT_PORT: Record<DbKind, number> = { postgres: 5432, mysql: 3306, sqlserver: 1433, oracle: 1521, mongodb: 27017, redis: 6379 };
+export const KIND_SHORT: Record<DbKind, string> = { postgres: 'PG', mysql: 'MY', mariadb: 'MA', tidb: 'TI', cockroachdb: 'CR', sqlite: 'SL', sqlserver: 'MS', oracle: 'OR', mongodb: 'MG', redis: 'RD' };
+export const DEFAULT_PORT: Record<DbKind, number> = { postgres: 5432, mysql: 3306, mariadb: 3306, tidb: 4000, cockroachdb: 26257, sqlite: 0, sqlserver: 1433, oracle: 1521, mongodb: 27017, redis: 6379 };
 
 /** Koneksi seperti yang dikirim daemon: tanpa password/URI mentah. */
 export interface DbConn {

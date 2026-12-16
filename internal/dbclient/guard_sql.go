@@ -13,6 +13,7 @@ type sqlStmt struct{ Text, Code string }
 // splitSQL memecah teks menjadi pernyataan dengan menghormati kutip tunggal/ganda,
 // backtick, komentar (-- , /* */, dan # untuk MySQL), serta dollar-quote PostgreSQL.
 func splitSQL(text string, k Kind) []sqlStmt {
+	k = k.base()
 	var out []sqlStmt
 	var raw, code strings.Builder
 	flush := func() {
@@ -48,7 +49,7 @@ func splitSQL(text string, k Kind) []sqlStmt {
 			raw.WriteString(text[i:end])
 			code.WriteByte(' ')
 			i = end
-		case c == '[' && k == KindMSSQL:
+		case c == '[' && (k == KindMSSQL || k == KindSQLite):
 			// identifier berkurung siku; ']]' adalah ']' literal.
 			j := i + 1
 			for j < n {
@@ -164,6 +165,9 @@ var (
 	// SQL Server/Oracle: hanya SELECT/WITH (EXPLAIN PLAN Oracle menulis ke PLAN_TABLE).
 	roAllowedMSSQL  = map[string]bool{"SELECT": true, "WITH": true}
 	roAllowedOracle = map[string]bool{"SELECT": true, "WITH": true}
+	// SQLite: file dibuka mode=ro dan query_only=1, jadi PRAGMA aman dibiarkan.
+	roAllowedSQLite = map[string]bool{"SELECT": true, "WITH": true, "EXPLAIN": true, "VALUES": true, "PRAGMA": true}
+	reSQLiteTrigger = regexp.MustCompile(`(?is)^create\s+(temp(orary)?\s+)?trigger\b`)
 
 	// SQL Server tidak punya transaksi read-only, jadi teks dipindai lebih ketat: SELECT INTO
 	// membuat tabel, CTE bisa diikuti DML, dan OPEN* menjangkau server lain.
@@ -175,8 +179,8 @@ var (
 
 // isSQLKind: jenis yang memakai jalur SQL (guard + satu pernyataan per eksekusi).
 func isSQLKind(k Kind) bool {
-	switch k {
-	case KindPostgres, KindMySQL, KindMSSQL, KindOracle:
+	switch k.base() {
+	case KindPostgres, KindMySQL, KindMSSQL, KindOracle, KindSQLite:
 		return true
 	}
 	return false
@@ -209,6 +213,7 @@ func skipLeading(s string) string {
 // pernyataan hanya membaca. Ini lapisan pertama; lapisan kedua adalah transaksi
 // read-only di server.
 func PrepareSQL(k Kind, text string, readOnly bool) (string, error) {
+	k = k.base()
 	if k == KindOracle {
 		// Blok PL/SQL berisi ';' internal sehingga tidak boleh dipecah; ';' penutup wajib ada.
 		if lead := skipLeading(text); rePLSQL.MatchString(lead) {
@@ -216,6 +221,15 @@ func PrepareSQL(k Kind, text string, readOnly bool) (string, error) {
 				return "", errors.New("mode read-only: blok PL/SQL dan CREATE PROCEDURE/FUNCTION/PACKAGE/TRIGGER ditolak. Matikan read-only di pengaturan koneksi bila memang perlu menulis")
 			}
 			return strings.TrimSpace(reTrailSlash.ReplaceAllString(strings.TrimSpace(lead), "")), nil
+		}
+	}
+	if k == KindSQLite {
+		// CREATE TRIGGER berisi ";" internal; jangan dipecah.
+		if lead := skipLeading(text); reSQLiteTrigger.MatchString(lead) {
+			if readOnly {
+				return "", errors.New("mode read-only: CREATE TRIGGER ditolak")
+			}
+			return strings.TrimSpace(strings.TrimRight(strings.TrimSpace(lead), ";")) + ";", nil
 		}
 	}
 	stmts := splitSQL(text, k)
@@ -234,6 +248,8 @@ func PrepareSQL(k Kind, text string, readOnly bool) (string, error) {
 			allowed, list = roAllowedMSSQL, "SELECT/WITH"
 		case KindOracle:
 			allowed, list = roAllowedOracle, "SELECT/WITH"
+		case KindSQLite:
+			allowed, list = roAllowedSQLite, "SELECT/WITH/EXPLAIN/VALUES/PRAGMA"
 		}
 		if !allowed[w] {
 			if w == "" {
@@ -255,6 +271,7 @@ func PrepareSQL(k Kind, text string, readOnly bool) (string, error) {
 
 // QuoteIdent mengutip identifier SQL.
 func QuoteIdent(k Kind, s string) string {
+	k = k.base()
 	switch k {
 	case KindMySQL:
 		return "`" + strings.ReplaceAll(s, "`", "``") + "`"

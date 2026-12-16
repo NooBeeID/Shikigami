@@ -66,7 +66,7 @@
 
 <div class="sv">
   <div class="tb">
-    <DbSelect {conn} bind:value={database} label={conn.kind === 'oracle' ? 'Schema' : 'Database'} />
+    {#if conn.kind !== 'sqlite'}<DbSelect {conn} bind:value={database} label={conn.kind === 'oracle' ? 'Schema' : 'Database'} />{/if}
     <button type="button" class="run" onclick={run} disabled={running || !text.trim()} title={hint('⌘Enter', 'Ctrl+Enter')}>&#9654; Jalankan</button>
     {#if running}<button type="button" class="cancel" onclick={cancel}>Batalkan</button><span class="spin">menjalankan...</span>{/if}
     <span class="grow"></span>

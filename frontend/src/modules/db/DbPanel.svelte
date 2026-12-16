@@ -149,6 +149,10 @@
   .kind[data-kind='postgres'] { background: #336791; }
   .kind[data-kind='mysql'] { background: #00758f; }
   .kind[data-kind='sqlserver'] { background: #a4373a; }
+  .kind[data-kind='mariadb'] { background: #1f6f8b; }
+  .kind[data-kind='tidb'] { background: #dc150b; }
+  .kind[data-kind='cockroachdb'] { background: #6933ff; }
+  .kind[data-kind='sqlite'] { background: #3b7aa8; }
   .kind[data-kind='oracle'] { background: #c74634; }
   .kind[data-kind='mongodb'] { background: #3f8f4e; }
   .kind[data-kind='redis'] { background: #c0392b; }

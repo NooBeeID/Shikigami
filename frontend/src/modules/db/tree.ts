@@ -49,6 +49,7 @@ export async function rootNodes(conn: DbConn): Promise<TNode[]> {
   const r = await browse(conn.id, { op: 'databases' });
   switch (conn.kind) {
     case 'postgres':
+    case 'cockroachdb':
     case 'sqlserver':
       return r.items.map((d) => ({
         id: `${base}/d:${d.name}`,
@@ -58,6 +59,9 @@ export async function rootNodes(conn: DbConn): Promise<TNode[]> {
         load: () => pgSchemas(conn, `${base}/d:${d.name}`, d.name),
       }));
     case 'mysql':
+    case 'mariadb':
+    case 'tidb':
+    case 'sqlite':
       return r.items.map((d) => ({
         id: `${base}/d:${d.name}`,
         label: d.name,

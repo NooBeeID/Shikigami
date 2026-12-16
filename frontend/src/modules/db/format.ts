@@ -1,9 +1,10 @@
-import type { Cell, QueryResult, SqlKind } from './client';
+import { dialect, type Cell, type QueryResult, type SqlKind } from './client';
 
 /** Pengutip identifier SQL menurut jenis. */
 export function QuoteIdent(kind: SqlKind): (s: string) => string {
-  if (kind === 'mysql') return (s) => '`' + s.replace(/`/g, '``') + '`';
-  if (kind === 'sqlserver') return (s) => '[' + s.replace(/]/g, ']]') + ']';
+  const d = dialect(kind);
+  if (d === 'mysql') return (s) => '`' + s.replace(/`/g, '``') + '`';
+  if (d === 'sqlserver') return (s) => '[' + s.replace(/]/g, ']]') + ']';
   return (s) => '"' + s.replace(/"/g, '""') + '"';
 }
 

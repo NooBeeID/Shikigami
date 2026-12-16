@@ -19,7 +19,10 @@ import (
 )
 
 func init() {
-	registerDriver(KindPostgres, func(c Connection) (Driver, error) { return &pgDriver{c: c, pools: map[string]*pgxpool.Pool{}}, nil })
+	newPG := func(c Connection) (Driver, error) { return &pgDriver{c: c, pools: map[string]*pgxpool.Pool{}}, nil }
+	for _, k := range []Kind{KindPostgres, KindCockroach} {
+		registerDriver(k, newPG)
+	}
 }
 
 type pgDriver struct {
@@ -96,6 +99,14 @@ func (d *pgDriver) Ping(ctx context.Context) (string, error) {
 	if err := p.QueryRow(ctx, "SHOW server_version").Scan(&v); err != nil {
 		return "", err
 	}
+	// CockroachDB meniru protokol PostgreSQL dan melaporkan server_version palsu.
+	var full string
+	if err := p.QueryRow(ctx, "SELECT version()").Scan(&full); err == nil && strings.HasPrefix(full, "CockroachDB") {
+		if i := strings.Index(full, " ("); i > 0 {
+			full = full[:i]
+		}
+		return full, nil
+	}
 	return "PostgreSQL " + v, nil
 }
 
@@ -151,7 +162,7 @@ func (d *pgDriver) Browse(ctx context.Context, req BrowseReq) (*BrowseResult, er
 		defer rows.Close()
 		for rows.Next() {
 			var n, k string
-			var est int64
+			var est *int64 // NULL pada CockroachDB
 			if err := rows.Scan(&n, &k, &est); err != nil {
 				return nil, err
 			}
@@ -167,8 +178,8 @@ func (d *pgDriver) Browse(ctx context.Context, req BrowseReq) (*BrowseResult, er
 				kind = "view"
 				meta["materialized"] = true
 			}
-			if est >= 0 && kind == "table" {
-				meta["estRows"] = est
+			if est != nil && *est >= 0 && kind == "table" {
+				meta["estRows"] = *est
 			}
 			res.Items = append(res.Items, Item{Name: n, Kind: kind, Meta: meta})
 		}

@@ -25,7 +25,24 @@ const (
 	KindRedis    Kind = "redis"
 	KindMSSQL    Kind = "sqlserver"
 	KindOracle   Kind = "oracle"
+	KindSQLite   Kind = "sqlite"
+
+	// Keluarga: memakai driver dan dialek jenis induknya (lihat Kind.base).
+	KindMariaDB   Kind = "mariadb"
+	KindTiDB      Kind = "tidb"
+	KindCockroach Kind = "cockroachdb"
 )
+
+// base memetakan anggota keluarga ke jenis induk yang menentukan driver dan dialek SQL.
+func (k Kind) base() Kind {
+	switch k {
+	case KindMariaDB, KindTiDB:
+		return KindMySQL
+	case KindCockroach:
+		return KindPostgres
+	}
+	return k
+}
 
 // Batas dan nilai bawaan.
 const (
@@ -132,13 +149,19 @@ func DefaultPort(k Kind) int {
 		return 1433
 	case KindOracle:
 		return 1521
+	case KindMariaDB:
+		return 3306
+	case KindTiDB:
+		return 4000
+	case KindCockroach:
+		return 26257
 	}
 	return 0
 }
 
 func validKind(k Kind) bool {
 	switch k {
-	case KindPostgres, KindMySQL, KindMongo, KindRedis, KindMSSQL, KindOracle:
+	case KindPostgres, KindMySQL, KindMongo, KindRedis, KindMSSQL, KindOracle, KindSQLite, KindMariaDB, KindTiDB, KindCockroach:
 		return true
 	}
 	return false
@@ -158,7 +181,7 @@ func Normalize(c Connection) (Connection, error) {
 		return c, errors.New("nama koneksi maksimal 60 karakter")
 	}
 	if !validKind(c.Kind) {
-		return c, fmt.Errorf("jenis database %q tidak dikenal; pilih postgres, mysql, sqlserver, oracle, mongodb, atau redis", c.Kind)
+		return c, fmt.Errorf("jenis database %q tidak dikenal; pilih postgres, mysql, mariadb, tidb, cockroachdb, sqlserver, oracle, sqlite, mongodb, atau redis", c.Kind)
 	}
 	if c.URI != "" && c.Kind != KindMongo && c.Kind != KindRedis {
 		return c, errors.New("URI mentah hanya didukung untuk MongoDB dan Redis")
@@ -167,6 +190,12 @@ func Normalize(c Connection) (Connection, error) {
 		if err := checkURIScheme(c.Kind, c.URI); err != nil {
 			return c, err
 		}
+	} else if c.Kind == KindSQLite {
+		// File lokal: tanpa host/port/kredensial.
+		if c.Database == "" {
+			return c, errors.New("path file database SQLite wajib diisi")
+		}
+		c.Host, c.Port, c.User, c.Password, c.TLS, c.TLSSkipVer = "", 0, "", "", false, false
 	} else {
 		if c.Host == "" {
 			c.Host = "localhost"
