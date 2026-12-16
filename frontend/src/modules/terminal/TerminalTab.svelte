@@ -20,6 +20,14 @@
   import { registerTerminalPaste } from './paste';
   import { registerTerminalLinks } from './links';
   import { applyStickyMods } from '../../lib/mobile';
+  import { get } from 'svelte/store';
+  import { LineTracker } from '../vault/line-tracker';
+  import { vaultEntries, startVault } from '../vault/store';
+  import TerminalVaultMenu from '../vault/TerminalVaultMenu.svelte';
+  import type { VaultEntry } from '../vault/client';
+  import PromptBar from './PromptBar.svelte';
+  import { isPromptBarOpen, normalizePromptText, setPromptBarOpen } from './prompt-bar-state';
+  import { hint, matchMod } from '../../lib/platform';
 
   let { sessionId, scrollback = 2000, visible = true, fontSize, onTitle }:
     { sessionId: string; scrollback?: number; visible?: boolean; fontSize?: number; onTitle?: (t: string) => void } = $props();
@@ -38,8 +46,30 @@
   let doCopy: () => void = () => {};
   let doPaste: () => void = () => {};
 
+  // Autocomplete @Vault/ & @Kekkai/ saat mengetik di terminal (overlay; lihat vault/line-tracker.ts).
+  startVault();
+  let vaultMenu = $state<{ items: VaultEntry[]; index: number; prefix: string } | null>(null);
+  let pickVault: (name: string) => void = () => {};
+  let disposeToggle: () => void = () => {};
+
+  // Prompt bar opsional (default tersembunyi). Saat terbuka, overlay perkiraan dimatikan.
+  let barOpen = $state(false); // diisi dari isPromptBarOpen(id) di onMount
+  let barText = $state('');
+  let barEnded = $state(false);
+  let wrapEl: HTMLDivElement | undefined = $state();
+  let sendFromBar: (text: string) => Promise<void> = async () => {};
+  let focusTerm: () => void = () => {};
+
+  function setBar(v: boolean) {
+    barOpen = v;
+    setPromptBarOpen(sessionId, v);
+    if (v) vaultMenu = null;
+    else focusTerm();
+  }
+
   onMount(() => {
     const id = sessionId;
+    barOpen = isPromptBarOpen(id);
     visibleNow = visible;
     const term = new Terminal({
       theme: { background: '#1e1e1e', foreground: '#d4d4d4', cursor: '#d4d4d4' },
@@ -49,6 +79,62 @@
       scrollback,
       allowProposedApi: false,
     });
+    const vaultTracker = new LineTracker();
+    const refreshVaultMenu = () => {
+      const q = barOpen ? null : vaultTracker.query();
+      if (!q) { vaultMenu = null; return; }
+      const list = get(vaultEntries).filter((e) => e.name.startsWith(q.query));
+      // satu-satunya kecocokan yang sudah persis diketik: tak perlu menu (Enter tetap mengirim)
+      if (list.length === 0 || (list.length === 1 && list[0].name === q.query)) { vaultMenu = null; return; }
+      const prev = vaultMenu && vaultMenu.prefix === q.query ? vaultMenu.index : 0;
+      vaultMenu = { items: list, index: Math.min(prev, list.length - 1), prefix: q.query };
+    };
+    pickVault = (name) => {
+      const m = vaultMenu;
+      if (!m || ended) return;
+      const rest = name.slice(m.prefix.length) + ' '; // hanya sisa nama: teks literal, bukan nilai
+      vaultTracker.feed(rest);
+      vaultMenu = null;
+      writeSession(id, rest).catch(() => {});
+      term.focus();
+    };
+    // true = tombol sudah dipakai menu (jangan kirim ke terminal)
+    const vaultKey = (e: KeyboardEvent): boolean => {
+      const m = barOpen ? null : vaultMenu;
+      if (!m || e.type !== 'keydown' || e.ctrlKey || e.altKey || e.metaKey || e.isComposing) return false;
+      if (e.key === 'ArrowDown') vaultMenu = { ...m, index: (m.index + 1) % m.items.length };
+      else if (e.key === 'ArrowUp') vaultMenu = { ...m, index: (m.index - 1 + m.items.length) % m.items.length };
+      else if (e.key === 'Enter' || e.key === 'Tab') pickVault(m.items[m.index].name);
+      else if (e.key === 'Escape') vaultMenu = null;
+      else return false;
+      e.preventDefault();
+      return true;
+    };
+    focusTerm = () => term.focus();
+    // Kirim teks bar ke PTY secara literal. Multi-baris lewat term.paste (bracketed paste bila
+    // program memintanya), lalu Enter; satu baris ditulis langsung.
+    sendFromBar = async (raw) => {
+      const text = normalizePromptText(raw);
+      if (!text || ended) return;
+      vaultTracker.reset();
+      if (text.includes('\n')) {
+        term.paste(text);
+        await new Promise((r) => setTimeout(r, 120)); // beri waktu TUI memproses paste sebelum Enter
+      } else {
+        await writeSession(id, text);
+        await new Promise((r) => setTimeout(r, 30));
+      }
+      await writeSession(id, '\r');
+    };
+    // Toggle bar: hanya bila fokus ada di terminal ini (xterm atau bar); tidak menyentuh tombol lain.
+    const onToggleKey = (e: KeyboardEvent) => {
+      if (!matchMod(e, 'KeyL') || !wrapEl?.contains(document.activeElement)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (!e.repeat) setBar(!barOpen);
+    };
+    window.addEventListener('keydown', onToggleKey, true);
+    disposeToggle = () => window.removeEventListener('keydown', onToggleKey, true);
     // Gaya Windows Terminal: Ctrl+C menyalin bila ada seleksi (kalau tidak, SIGINT),
     // Ctrl+Shift+C selalu menyalin, Ctrl+V / Ctrl+Shift+V menempel lewat event paste browser.
     // Mac: ⌘C/⌘V sudah ditangani native di desktop; di web ⌘C disalin lewat copyText (fallback HTTP).
@@ -57,6 +143,7 @@
       if (sel) void copyText(sel);
     };
     term.attachCustomKeyEventHandler((e) => {
+      if (vaultKey(e)) return false; // menu/overlay @Vault/ memakai tombolnya dulu
       if (e.type !== 'keydown' || e.altKey) return true;
       const k = e.key.toLowerCase();
       if (isMac) {
@@ -156,6 +243,7 @@
     function markEnded() {
       if (ended) return;
       ended = true;
+      barEnded = true;
       emit('\r\n[sesi berakhir]\r\n');
       term.options.disableStdin = true;
     }
@@ -213,6 +301,8 @@
 
     term.onData((d) => {
       if (ended || replaying > 0) return;
+      vaultTracker.feed(d);
+      refreshVaultMenu();
       writeSession(id, applyStickyMods(d)).catch(() => {});
     });
 
@@ -273,6 +363,7 @@
 
     return () => {
       disposed = true;
+      disposeToggle();
       host.removeEventListener('mouseup', onMouseUp);
       host.removeEventListener('contextmenu', onContext);
       doCopy = () => {};
@@ -293,7 +384,15 @@
   });
 </script>
 
-<div class="term-host" bind:this={host}></div>
+<div class="term-wrap" bind:this={wrapEl}>
+  <div class="term-host" bind:this={host}></div>
+  <button type="button" class="bar-toggle" class:on={barOpen} aria-pressed={barOpen}
+          title={`Prompt bar (${hint('⌘L', 'Ctrl+Shift+L')})`} aria-label="Prompt bar" onclick={() => setBar(!barOpen)}>⌨</button>
+  {#if barOpen}
+    <PromptBar bind:value={barText} disabled={barEnded} onsend={(t) => sendFromBar(t)} onclose={() => setBar(false)} />
+  {/if}
+  {#if vaultMenu}<TerminalVaultMenu items={vaultMenu.items} index={vaultMenu.index} prefix={vaultMenu.prefix} onpick={(n) => pickVault(n)} />{/if}
+</div>
 <svelte:window onpointerdown={() => (menu = null)} onkeydown={(e) => { if (e.key === 'Escape') menu = null; }} onblur={() => (menu = null)} />
 {#if menu}
   <div class="term-menu" role="menu" style="left:{menu.x}px;top:{menu.y}px" onpointerdown={(e) => e.stopPropagation()}>
@@ -306,6 +405,12 @@
 <style>
   /* Windows memakai CSS zoom di <html>; counter-zoom agar koordinat mouse xterm konsisten
      dengan ukuran selnya. Ukuran host dikalikan --ui-zoom supaya tetap memenuhi pane. */
+  /* Grid dua baris: terminal (1fr) + prompt bar (auto). Host tetap memakai trik counter-zoom di bawah. */
+  .term-wrap { position: relative; width: 100%; height: 100%; min-height: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto; }
+  .bar-toggle { position: absolute; top: 6px; right: 14px; z-index: 35; width: 24px; height: 22px; padding: 0; font-size: 13px; line-height: 1;
+    color: #d4d4d4; background: rgba(40, 40, 46, 0.6); border: 1px solid rgba(120, 120, 130, 0.5); border-radius: 4px; cursor: pointer; opacity: 0.45; }
+  .bar-toggle:hover, .bar-toggle.on, .bar-toggle:focus-visible { opacity: 1; }
+  .bar-toggle.on { background: var(--accent, #5b94ff); border-color: var(--accent, #5b94ff); color: #fff; }
   .term-host {
     width: calc(100% * var(--ui-zoom, 1));
     height: calc(100% * var(--ui-zoom, 1));

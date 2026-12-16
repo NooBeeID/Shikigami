@@ -215,6 +215,11 @@ func wireMention(srv *ipc.Server, d *Deps) {
 		Router:        q,
 		OnSessionExit: hub.add,
 	}
+	if v, ok := d.Lookup("vault.manager"); ok {
+		if api, ok2 := v.(mention.VaultAPI); ok2 && api != nil {
+			rt.Vault = api
+		}
+	}
 	if _, err := mention.Start(context.Background(), rt); err != nil {
 		d.Logger.Warn("mention: gagal memulai server MCP", "err", err)
 	}

@@ -15,6 +15,7 @@
   import Toast from './modules/openfolder/Toast.svelte';
   import { SettingsModal } from './modules/settings';
   import ZoomHud from './modules/zoom/ZoomHud.svelte';
+  import ApprovalPrompt from './modules/vault/ApprovalPrompt.svelte';
   import RemoteFolderPicker from './modules/remote/RemoteFolderPicker.svelte';
   import ConnectionBanner from './modules/remote/ConnectionBanner.svelte';
   import { hostState, connectHost, setReopenProvider, takeReopenWorkspace } from './modules/remote/host';
@@ -68,6 +69,7 @@
   <SettingsModal />
   <div class="toast-host"><Toast /></div>
   <ZoomHud />
+  <ApprovalPrompt />
   <RemoteFolderPicker />
   <ConnectionBanner />
   {#if isWeb}<WebBanner />{/if}

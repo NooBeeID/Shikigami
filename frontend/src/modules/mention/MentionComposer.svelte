@@ -4,6 +4,7 @@
   import { inWails } from '../../lib/ipc';
   import { buildSuggestions, errorText, lastOutput, listAgents, listNames, matchAgentRef, mentionQuery, onAgentsChanged, onSessionExit, parseMention, sendMention } from './mention-client';
   import type { AgentInfo, CategoryInfo, MentionSuggestion, NameInfo } from './types';
+  import VaultAutocomplete from '../vault/VaultAutocomplete.svelte';
 
   let text = $state('');
   let names = $state<NameInfo[]>([]);
@@ -211,7 +212,7 @@
   <div class="field">
     <textarea
       rows="3"
-      placeholder="@nama-sesi atau @agent pesan..."
+      placeholder="@nama-sesi atau @agent pesan... (credentials: @Kekkai/nama)"
       bind:this={textareaEl}
       bind:value={text}
       oninput={onInput}
@@ -219,6 +220,7 @@
       onkeyup={(e) => { if (e.key.startsWith('Arrow') && showMenu) return; if (e.key === 'Enter' || e.key === 'Tab' || e.key === 'Escape') return; updateMenu(); }}
       onkeydown={onKeydown}
     ></textarea>
+    <VaultAutocomplete textarea={textareaEl} placement="below" />
     {#if showMenu}
       <ul class="menu" role="listbox">
         {#each filtered as n, i (n.kind + ':' + n.name)}

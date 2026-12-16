@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { registerThreadInputDrop } from './input-drop';
+  import VaultAutocomplete from '../vault/VaultAutocomplete.svelte';
 
   let { threadId = '', disabled, busy = false, error = '', onsend }: {
     threadId?: string; disabled: boolean; busy?: boolean; error?: string; onsend: (text: string) => Promise<void> | void;
@@ -85,6 +86,7 @@
 <div class="wrap">
   <div class="grip" role="slider" aria-orientation="vertical" aria-valuemin={MIN_H} aria-valuemax={clamp(9999)} aria-valuenow={height} aria-label="Atur tinggi kolom pesan" tabindex="0" onpointerdown={startDrag} onkeydown={onGripKey}></div>
   {#if error}<div class="err" role="alert">{error}</div>{/if}
+  <VaultAutocomplete textarea={area} placement="above" />
   <div class="row">
     <textarea
       bind:this={area}

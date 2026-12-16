@@ -20,6 +20,9 @@ type WorkspaceConfig struct {
 	GrimoireURL string      `json:"grimoireUrl,omitempty"`
 	GrimoireKey string      `json:"grimoireKey,omitempty"`
 	Lark        *LarkConfig `json:"lark,omitempty"`
+	// VaultInject: nil/true = suntik daftar nama Vault (tanpa nilai) ke system
+	// prompt agent; false = nonaktif untuk workspace ini.
+	VaultInject *bool `json:"vaultInject,omitempty"`
 }
 
 // LarkConfig berisi sumber Lark per workspace.
