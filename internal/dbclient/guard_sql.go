@@ -48,7 +48,46 @@ func splitSQL(text string, k Kind) []sqlStmt {
 			raw.WriteString(text[i:end])
 			code.WriteByte(' ')
 			i = end
-		case c == '\'' || c == '"' || c == '`':
+		case c == '[' && k == KindMSSQL:
+			// identifier berkurung siku; ']]' adalah ']' literal.
+			j := i + 1
+			for j < n {
+				if text[j] == ']' {
+					if j+1 < n && text[j+1] == ']' {
+						j += 2
+						continue
+					}
+					break
+				}
+				j++
+			}
+			if j >= n {
+				j = n - 1
+			}
+			raw.WriteString(text[i : j+1])
+			code.WriteString(" ")
+			i = j + 1
+		case (c == 'q' || c == 'Q') && k == KindOracle && i+2 < n && text[i+1] == '\'' && !isIdentByte(prevByte(text, i)) && !isSpaceByte(text[i+2]):
+			// alternative quoting Oracle: q'[...]', q'{...}', q'<...>', q'(...)', q'!...!'.
+			closer := text[i+2]
+			switch closer {
+			case '[':
+				closer = ']'
+			case '{':
+				closer = '}'
+			case '<':
+				closer = '>'
+			case '(':
+				closer = ')'
+			}
+			stop := n
+			if j := strings.Index(text[i+3:], string(closer)+"'"); j >= 0 {
+				stop = i + 3 + j + 2
+			}
+			raw.WriteString(text[i:stop])
+			code.WriteString(" ")
+			i = stop
+		case c == '\'' || c == '"' || (c == '`' && k != KindMSSQL && k != KindOracle):
 			j := i + 1
 			for j < n {
 				if text[j] == '\\' && k == KindMySQL && c != '`' {
@@ -95,6 +134,19 @@ func splitSQL(text string, k Kind) []sqlStmt {
 	return out
 }
 
+func prevByte(s string, i int) byte {
+	if i == 0 {
+		return ' '
+	}
+	return s[i-1]
+}
+
+func isIdentByte(c byte) bool {
+	return c == '_' || c == '$' || c == '#' || (c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
+}
+
+func isSpaceByte(c byte) bool { return c == ' ' || c == '\t' || c == '\r' || c == '\n' }
+
 var dollarRe = regexp.MustCompile(`^\$[A-Za-z_]?[A-Za-z0-9_]*\$`)
 
 func dollarTag(s string) (string, bool) {
@@ -108,12 +160,64 @@ var (
 		"TABLE": true, "DESCRIBE": true, "DESC": true,
 	}
 	reOutfile = regexp.MustCompile(`(?i)\binto\s+(outfile|dumpfile)\b`)
+
+	// SQL Server/Oracle: hanya SELECT/WITH (EXPLAIN PLAN Oracle menulis ke PLAN_TABLE).
+	roAllowedMSSQL  = map[string]bool{"SELECT": true, "WITH": true}
+	roAllowedOracle = map[string]bool{"SELECT": true, "WITH": true}
+
+	// SQL Server tidak punya transaksi read-only, jadi teks dipindai lebih ketat: SELECT INTO
+	// membuat tabel, CTE bisa diikuti DML, dan OPEN* menjangkau server lain.
+	reMSSQLWrite = regexp.MustCompile(`(?i)\b(into|insert|update|delete|merge|exec|execute|truncate|drop|alter|create|grant|revoke|openrowset|openquery|opendatasource|openxml|xp_\w+)\b`)
+
+	rePLSQL      = regexp.MustCompile(`(?is)^(begin|declare)\b|^create\s+(or\s+replace\s+)?((non)?editionable\s+)?(procedure|function|package|trigger|type)\b`)
+	reTrailSlash = regexp.MustCompile(`\n\s*/\s*$`)
 )
+
+// isSQLKind: jenis yang memakai jalur SQL (guard + satu pernyataan per eksekusi).
+func isSQLKind(k Kind) bool {
+	switch k {
+	case KindPostgres, KindMySQL, KindMSSQL, KindOracle:
+		return true
+	}
+	return false
+}
+
+// skipLeading membuang spasi dan komentar di awal teks.
+func skipLeading(s string) string {
+	for {
+		s = strings.TrimLeft(s, " \t\r\n")
+		switch {
+		case strings.HasPrefix(s, "--"):
+			if i := strings.IndexByte(s, '\n'); i >= 0 {
+				s = s[i+1:]
+			} else {
+				return ""
+			}
+		case strings.HasPrefix(s, "/*"):
+			if i := strings.Index(s[2:], "*/"); i >= 0 {
+				s = s[i+4:]
+			} else {
+				return ""
+			}
+		default:
+			return s
+		}
+	}
+}
 
 // PrepareSQL memvalidasi teks (tepat satu pernyataan) dan, bila readOnly, memastikan
 // pernyataan hanya membaca. Ini lapisan pertama; lapisan kedua adalah transaksi
 // read-only di server.
 func PrepareSQL(k Kind, text string, readOnly bool) (string, error) {
+	if k == KindOracle {
+		// Blok PL/SQL berisi ';' internal sehingga tidak boleh dipecah; ';' penutup wajib ada.
+		if lead := skipLeading(text); rePLSQL.MatchString(lead) {
+			if readOnly {
+				return "", errors.New("mode read-only: blok PL/SQL dan CREATE PROCEDURE/FUNCTION/PACKAGE/TRIGGER ditolak. Matikan read-only di pengaturan koneksi bila memang perlu menulis")
+			}
+			return strings.TrimSpace(reTrailSlash.ReplaceAllString(strings.TrimSpace(lead), "")), nil
+		}
+	}
 	stmts := splitSQL(text, k)
 	switch {
 	case len(stmts) == 0:
@@ -124,14 +228,26 @@ func PrepareSQL(k Kind, text string, readOnly bool) (string, error) {
 	st := stmts[0]
 	if readOnly {
 		w := firstWord(st.Code)
-		if !roAllowed[w] {
+		allowed, list := roAllowed, "SELECT/WITH/SHOW/EXPLAIN/VALUES/TABLE/DESCRIBE"
+		switch k {
+		case KindMSSQL:
+			allowed, list = roAllowedMSSQL, "SELECT/WITH"
+		case KindOracle:
+			allowed, list = roAllowedOracle, "SELECT/WITH"
+		}
+		if !allowed[w] {
 			if w == "" {
 				w = "(tidak dikenal)"
 			}
-			return "", errors.New("mode read-only: perintah " + w + " ditolak; hanya SELECT/WITH/SHOW/EXPLAIN/VALUES/TABLE/DESCRIBE yang diizinkan. Matikan read-only di pengaturan koneksi bila memang perlu menulis")
+			return "", errors.New("mode read-only: perintah " + w + " ditolak; hanya " + list + " yang diizinkan. Matikan read-only di pengaturan koneksi bila memang perlu menulis")
 		}
 		if reOutfile.MatchString(st.Code) {
 			return "", errors.New("mode read-only: INTO OUTFILE/DUMPFILE ditolak")
+		}
+		if k == KindMSSQL {
+			if m := reMSSQLWrite.FindString(st.Code); m != "" {
+				return "", errors.New("mode read-only: kata kunci " + strings.ToUpper(m) + " ditolak pada SQL Server (tidak ada transaksi read-only di server; gunakan login dengan hak baca saja untuk jaminan penuh). Matikan read-only di pengaturan koneksi bila memang perlu menulis")
+			}
 		}
 	}
 	return st.Text, nil
@@ -139,8 +255,11 @@ func PrepareSQL(k Kind, text string, readOnly bool) (string, error) {
 
 // QuoteIdent mengutip identifier SQL.
 func QuoteIdent(k Kind, s string) string {
-	if k == KindMySQL {
+	switch k {
+	case KindMySQL:
 		return "`" + strings.ReplaceAll(s, "`", "``") + "`"
+	case KindMSSQL:
+		return "[" + strings.ReplaceAll(s, "]", "]]") + "]"
 	}
 	return `"` + strings.ReplaceAll(s, `"`, `""`) + `"`
 }

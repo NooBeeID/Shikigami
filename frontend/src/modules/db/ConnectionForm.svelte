@@ -5,7 +5,7 @@
 
   let { open, editing = null, onclose }: { open: boolean; editing?: DbConn | null; onclose: () => void } = $props();
 
-  const KINDS: DbKind[] = ['postgres', 'mysql', 'mongodb', 'redis'];
+  const KINDS: DbKind[] = ['postgres', 'mysql', 'sqlserver', 'oracle', 'mongodb', 'redis'];
 
   let name = $state('');
   let kind = $state<DbKind>('postgres');
@@ -104,8 +104,8 @@
     }
   }
 
-  const dbLabel = $derived(kind === 'redis' ? 'Indeks DB' : kind === 'mongodb' ? 'Database bawaan' : 'Database');
-  const dbHint = $derived(kind === 'redis' ? '0' : kind === 'postgres' ? 'postgres' : '');
+  const dbLabel = $derived(kind === 'redis' ? 'Indeks DB' : kind === 'mongodb' ? 'Database bawaan' : kind === 'oracle' ? 'Service name (atau sid:NAMA)' : 'Database');
+  const dbHint = $derived(kind === 'redis' ? '0' : kind === 'postgres' ? 'postgres' : kind === 'sqlserver' ? 'master' : kind === 'oracle' ? 'XEPDB1' : '');
 </script>
 
 <Modal {open} {onclose} title={editing ? 'Ubah koneksi' : 'Koneksi baru'}>
@@ -178,6 +178,9 @@
         <label class="chk sub"><input type="checkbox" bind:checked={skipVerify} /> Lewati verifikasi sertifikat (self-signed)</label>
       {/if}
 
+      {#if kind === 'sqlserver' && readOnly}
+        <p class="note">SQL Server tidak punya transaksi read-only di server, jadi read-only dijaga lewat pemeriksaan teks query. Untuk jaminan penuh, pakai login dengan hak baca saja.</p>
+      {/if}
       <fieldset class="safety">
         <legend>Keamanan dan batas</legend>
         <label class="chk"><input type="checkbox" bind:checked={readOnly} /> Mode read-only (disarankan)</label>

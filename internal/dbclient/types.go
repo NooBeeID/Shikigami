@@ -1,5 +1,5 @@
-// Package dbclient adalah klien database ringan (PostgreSQL, MySQL/MariaDB, MongoDB,
-// Redis): penyimpanan koneksi, penjelajah skema, eksekusi query dengan guard
+// Package dbclient adalah klien database ringan (PostgreSQL, MySQL/MariaDB, SQL Server,
+// Oracle, MongoDB, Redis): penyimpanan koneksi, penjelajah skema, eksekusi query dengan guard
 // (read-only, batas baris, timeout, batas ukuran respons), dan riwayat query.
 // Semua driver Go murni (tanpa cgo) supaya daemon tetap bisa di-cross-compile.
 package dbclient
@@ -23,6 +23,8 @@ const (
 	KindMySQL    Kind = "mysql"
 	KindMongo    Kind = "mongodb"
 	KindRedis    Kind = "redis"
+	KindMSSQL    Kind = "sqlserver"
+	KindOracle   Kind = "oracle"
 )
 
 // Batas dan nilai bawaan.
@@ -45,7 +47,7 @@ type Connection struct {
 	Port       int    `json:"port,omitempty"`
 	User       string `json:"user,omitempty"`
 	Password   string `json:"password,omitempty"`
-	Database   string `json:"database,omitempty"` // Redis: indeks DB ("0")
+	Database   string `json:"database,omitempty"` // Redis: indeks DB ("0"); Oracle: service name ("sid:XE" = SID)
 	TLS        bool   `json:"tls,omitempty"`
 	TLSSkipVer bool   `json:"tlsSkipVerify,omitempty"`
 	URI        string `json:"uri,omitempty"` // Mongo/Redis; dianggap rahasia
@@ -126,13 +128,17 @@ func DefaultPort(k Kind) int {
 		return 27017
 	case KindRedis:
 		return 6379
+	case KindMSSQL:
+		return 1433
+	case KindOracle:
+		return 1521
 	}
 	return 0
 }
 
 func validKind(k Kind) bool {
 	switch k {
-	case KindPostgres, KindMySQL, KindMongo, KindRedis:
+	case KindPostgres, KindMySQL, KindMongo, KindRedis, KindMSSQL, KindOracle:
 		return true
 	}
 	return false
@@ -152,7 +158,7 @@ func Normalize(c Connection) (Connection, error) {
 		return c, errors.New("nama koneksi maksimal 60 karakter")
 	}
 	if !validKind(c.Kind) {
-		return c, fmt.Errorf("jenis database %q tidak dikenal; pilih postgres, mysql, mongodb, atau redis", c.Kind)
+		return c, fmt.Errorf("jenis database %q tidak dikenal; pilih postgres, mysql, sqlserver, oracle, mongodb, atau redis", c.Kind)
 	}
 	if c.URI != "" && c.Kind != KindMongo && c.Kind != KindRedis {
 		return c, errors.New("URI mentah hanya didukung untuk MongoDB dan Redis")

@@ -148,6 +148,8 @@
   .kind { flex: none; font-size: 9.5px; font-weight: 700; letter-spacing: 0.03em; padding: 0 5px; line-height: 15px; border-radius: 3px; color: #fff; background: var(--fg-muted); }
   .kind[data-kind='postgres'] { background: #336791; }
   .kind[data-kind='mysql'] { background: #00758f; }
+  .kind[data-kind='sqlserver'] { background: #a4373a; }
+  .kind[data-kind='oracle'] { background: #c74634; }
   .kind[data-kind='mongodb'] { background: #3f8f4e; }
   .kind[data-kind='redis'] { background: #c0392b; }
   .rw { flex: none; font-size: 9.5px; font-weight: 700; padding: 0 4px; line-height: 14px; border-radius: 3px; color: var(--danger); border: 1px solid var(--danger); }

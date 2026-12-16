@@ -49,6 +49,7 @@ export async function rootNodes(conn: DbConn): Promise<TNode[]> {
   const r = await browse(conn.id, { op: 'databases' });
   switch (conn.kind) {
     case 'postgres':
+    case 'sqlserver':
       return r.items.map((d) => ({
         id: `${base}/d:${d.name}`,
         label: d.name,
@@ -64,6 +65,16 @@ export async function rootNodes(conn: DbConn): Promise<TNode[]> {
         muted: !!d.meta?.system,
         branch: true,
         load: () => sqlTables(conn, `${base}/d:${d.name}`, d.name),
+      }));
+    case 'oracle':
+      // Oracle tidak punya tingkat database: akar pohon adalah schema (user).
+      return r.items.map((s) => ({
+        id: `${base}/s:${s.name}`,
+        label: s.name,
+        glyph: 'schema' as Glyph,
+        muted: !!s.meta?.system,
+        branch: true,
+        load: () => sqlTables(conn, `${base}/s:${s.name}`, '', s.name),
       }));
     case 'mongodb':
       return r.items.map((d) => ({

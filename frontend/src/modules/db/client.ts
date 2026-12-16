@@ -1,15 +1,21 @@
 import { call } from '../../lib/ipc';
 
-export type DbKind = 'postgres' | 'mysql' | 'mongodb' | 'redis';
+export type DbKind = 'postgres' | 'mysql' | 'sqlserver' | 'oracle' | 'mongodb' | 'redis';
+
+/** Jenis yang memakai editor SQL. */
+export type SqlKind = 'postgres' | 'mysql' | 'sqlserver' | 'oracle';
+export const isSqlKind = (k: DbKind): k is SqlKind => k === 'postgres' || k === 'mysql' || k === 'sqlserver' || k === 'oracle';
 
 export const KIND_LABEL: Record<DbKind, string> = {
   postgres: 'PostgreSQL',
   mysql: 'MySQL',
+  sqlserver: 'SQL Server',
+  oracle: 'Oracle',
   mongodb: 'MongoDB',
   redis: 'Redis',
 };
-export const KIND_SHORT: Record<DbKind, string> = { postgres: 'PG', mysql: 'MY', mongodb: 'MG', redis: 'RD' };
-export const DEFAULT_PORT: Record<DbKind, number> = { postgres: 5432, mysql: 3306, mongodb: 27017, redis: 6379 };
+export const KIND_SHORT: Record<DbKind, string> = { postgres: 'PG', mysql: 'MY', sqlserver: 'MS', oracle: 'OR', mongodb: 'MG', redis: 'RD' };
+export const DEFAULT_PORT: Record<DbKind, number> = { postgres: 5432, mysql: 3306, sqlserver: 1433, oracle: 1521, mongodb: 27017, redis: 6379 };
 
 /** Koneksi seperti yang dikirim daemon: tanpa password/URI mentah. */
 export interface DbConn {

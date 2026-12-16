@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
-  import { cancelQuery, errMsg, newQueryId, runQuery, type DbConn, type QueryResult } from './client';
+  import { cancelQuery, errMsg, newQueryId, runQuery, type DbConn, type QueryResult, type SqlKind } from './client';
   import { selectAll, type Target } from './target';
   import { hint } from '../../lib/platform';
   import DbSelect from './DbSelect.svelte';
@@ -11,8 +11,10 @@
 
   // Tab dikunci ke satu koneksi/target (DbPane me-remount lewat {#key}); nilai awal sengaja diambil sekali.
   const init = untrack(() => {
-    const db = target.t === 'table' ? (target.database ?? '') : target.t === 'query' ? (target.database ?? conn.database ?? '') : (conn.database ?? '');
-    return { kind: (conn.kind === 'mysql' ? 'mysql' : 'postgres') as 'mysql' | 'postgres', db, limit: String(conn.rowLimit) };
+    // Oracle: conn.database adalah service name, bukan schema; jangan dipakai sebagai pilihan awal.
+    const fallback = conn.kind === 'oracle' ? '' : (conn.database ?? '');
+    const db = target.t === 'table' ? (target.database ?? '') : target.t === 'query' ? (target.database ?? fallback) : fallback;
+    return { kind: conn.kind as SqlKind, db, limit: String(conn.rowLimit) };
   });
   const sqlKind = init.kind;
 
@@ -64,7 +66,7 @@
 
 <div class="sv">
   <div class="tb">
-    <DbSelect {conn} bind:value={database} />
+    <DbSelect {conn} bind:value={database} label={conn.kind === 'oracle' ? 'Schema' : 'Database'} />
     <button type="button" class="run" onclick={run} disabled={running || !text.trim()} title={hint('⌘Enter', 'Ctrl+Enter')}>&#9654; Jalankan</button>
     {#if running}<button type="button" class="cancel" onclick={cancel}>Batalkan</button><span class="spin">menjalankan...</span>{/if}
     <span class="grow"></span>
