@@ -1,14 +1,19 @@
 <script lang="ts">
-  import { onDestroy, untrack } from 'svelte';
+  import { onMount, onDestroy, untrack, tick } from 'svelte';
   import type { Snippet } from 'svelte';
-  import type { Tab } from '../layout/model';
+  import { get } from 'svelte/store';
+  import { findTab, type Tab } from '../layout/model';
   import { layout } from '../../lib/stores/layout';
-  import { openBrowser, closeBrowser, normalizeUrl } from './client';
+  import { hostOf } from './client';
+  import { normalizeUrl } from './tabs';
+  import { ensureSession, releaseSession, shouldSuspend, openExternal } from './lifecycle';
+  import { historyFor, dropHistory, canBack, canForward, current } from './history';
+  import { subscribeNav } from './messages';
+  import NavBar from './NavBar.svelte';
 
-  // Titik ekstensi untuk tiket berikutnya (02/05/06):
-  // - toolbar-extra: snippet tanpa argumen, dirender di toolbar tepat setelah address bar/tombol Go.
-  // - viewport-wrapper: snippet yang menerima snippet iframe sebagai argumen dan membungkusnya;
-  //   default merender iframe polos.
+  // Titik ekstensi untuk tiket berikutnya:
+  // - toolbarExtra: snippet tanpa argumen, diteruskan ke NavBar sebagai `extra`.
+  // - viewportWrapper: snippet yang menerima snippet iframe sebagai argumen dan membungkusnya.
   let { pane, paneId, visible, toolbarExtra, viewportWrapper }: {
     pane: Tab;
     paneId: string;
@@ -17,98 +22,220 @@
     viewportWrapper?: Snippet<[Snippet]>;
   } = $props();
 
-  let input = $state(untrack(() => pane.url ?? ''));
-  let sessionId = $state('');
-  let proxyUrl = $state('');
-  let error = $state('');
+  const tabId = untrack(() => pane.id);
+  const hist = historyFor(tabId);
+
+  let currentUrl = $state(untrack(() => (pane.url ? normalizeUrl(pane.url) : null) ?? ''));
+  let session = $state<{ sessionId: string; proxyUrl: string } | null>(null);
+  let src = $state('');
   let loading = $state(false);
+  let error = $state<string | null>(null);
+  let suspended = $state(false);
+  let reloadKey = $state(0);
+  let iframeEl = $state<HTMLIFrameElement | null>(null);
+  let rootEl: HTMLDivElement | undefined = $state();
+
+  const locked = $derived(pane.browserConfig?.locked === true);
+
   let seq = 0;
   let destroyed = false;
+  let loadTimer: ReturnType<typeof setTimeout> | undefined;
+  let suspendTimer: ReturnType<typeof setTimeout> | undefined;
+  let persistTimer: ReturnType<typeof setTimeout> | undefined;
+  let pendingPersist: { url: string; title: string } | null = null;
+  let unsubNav: (() => void) | undefined;
 
   function messageOf(e: unknown): string {
     const m = e instanceof Error ? e.message : String(e);
     return m || 'Gagal membuka URL.';
   }
 
-  async function load(raw: string) {
-    const url = normalizeUrl(raw);
-    if (!url) {
-      error = 'Masukkan URL terlebih dahulu.';
-      return;
-    }
-    input = url;
-    const my = ++seq;
-    loading = true;
-    error = '';
-    const old = sessionId;
-    if (old) {
-      sessionId = '';
-      proxyUrl = '';
-      await closeBrowser(old).catch(() => {});
-    }
-    try {
-      const s = await openBrowser(url);
-      if (my !== seq || destroyed) {
-        void closeBrowser(s.sessionId).catch(() => {});
-        return;
+  function clearLoadTimer() {
+    if (loadTimer !== undefined) clearTimeout(loadTimer);
+    loadTimer = undefined;
+  }
+
+  function startLoadTimer(my: number) {
+    clearLoadTimer();
+    loadTimer = setTimeout(() => {
+      loadTimer = undefined;
+      if (my === seq && loading) {
+        loading = false;
+        error = 'Halaman tidak merespons dalam 30 detik.';
       }
-      sessionId = s.sessionId;
-      proxyUrl = s.proxyUrl;
+    }, 30_000);
+  }
+
+  async function load(url: string): Promise<void> {
+    const my = ++seq;
+    clearLoadTimer();
+    loading = true;
+    error = null;
+    suspended = false;
+    try {
+      const s = await ensureSession({ ...pane, url });
+      if (my !== seq || destroyed) return;
+      session = s;
+      currentUrl = url;
+      src = s.proxyUrl;
+      reloadKey++;
+      startLoadTimer(my);
     } catch (e) {
-      if (my === seq) error = messageOf(e);
-    } finally {
-      if (my === seq) loading = false;
+      if (my === seq && !destroyed) {
+        loading = false;
+        error = messageOf(e);
+      }
     }
   }
 
+  function persistNav(url: string, title: string) {
+    pendingPersist = { url, title: (title || '').trim().slice(0, 120) || hostOf(url) };
+    clearTimeout(persistTimer);
+    persistTimer = setTimeout(flushPersist, 300);
+  }
+
+  function flushPersist() {
+    clearTimeout(persistTimer);
+    persistTimer = undefined;
+    if (!pendingPersist) return;
+    const p = pendingPersist;
+    pendingPersist = null;
+    layout.updateTab(paneId, tabId, { url: p.url, title: p.title });
+  }
+
+  function onNav(m: { url: string; title: string }) {
+    clearLoadTimer();
+    loading = false;
+    error = null;
+    currentUrl = m.url;
+    hist.push({ url: m.url, title: m.title });
+    persistNav(m.url, m.title);
+  }
+
+  function onNavigate(url: string) {
+    hist.push({ url, title: '' });
+    persistNav(url, '');
+    void load(url);
+  }
+  function onBack() {
+    if (!canBack(get(hist))) return;
+    hist.back();
+    const e = current(get(hist));
+    if (e) { persistNav(e.url, e.title); void load(e.url); }
+  }
+  function onForward() {
+    if (!canForward(get(hist))) return;
+    hist.forward();
+    const e = current(get(hist));
+    if (e) { persistNav(e.url, e.title); void load(e.url); }
+  }
+  function onReload() {
+    if (currentUrl) void load(currentUrl);
+  }
+  function onRetry() {
+    onReload();
+  }
+  function onStop() {
+    ++seq;
+    clearLoadTimer();
+    loading = false;
+    try { iframeEl?.contentWindow?.stop(); } catch { src = 'about:blank'; }
+  }
+  function onOpenExternal() {
+    if (currentUrl) openExternal(currentUrl);
+  }
+  function onToggleLock() {
+    layout.updateTab(paneId, tabId, { browserConfig: { ...pane.browserConfig, locked: !locked } });
+  }
+  function onFrameLoad() {
+    if (src === 'about:blank') return;
+    clearLoadTimer();
+    loading = false;
+  }
+
+  onMount(() => {
+    if (currentUrl === '') {
+      void tick().then(() => {
+        if (visible) rootEl?.querySelector<HTMLInputElement>('input')?.focus();
+      });
+    } else {
+      if (current(get(hist)) === null) hist.push({ url: currentUrl, title: pane.title ?? '' });
+      if (shouldSuspend(visible, locked)) {
+        suspended = true;
+        src = 'about:blank';
+      } else {
+        void load(currentUrl);
+      }
+    }
+    unsubNav = subscribeNav({
+      getSessionId: () => session?.sessionId,
+      getProxyOrigin: () => {
+        try { return session ? new URL(session.proxyUrl).origin : undefined; } catch { return undefined; }
+      },
+      getSource: () => iframeEl?.contentWindow,
+      onNav,
+    });
+  });
+
+  // Penangguhan iframe untuk tab tidak terlihat (kecuali terkunci).
   $effect(() => {
-    untrack(() => { if (input) void load(input); });
+    const v = visible;
+    const l = locked;
+    if (shouldSuspend(v, l)) {
+      suspendTimer ??= setTimeout(() => {
+        suspendTimer = undefined;
+        if (destroyed || !shouldSuspend(visible, locked)) return;
+        seq++;
+        clearLoadTimer();
+        loading = false;
+        suspended = true;
+        src = 'about:blank';
+      }, 150);
+    } else {
+      clearTimeout(suspendTimer);
+      suspendTimer = undefined;
+      untrack(() => {
+        if (suspended && currentUrl) void load(currentUrl);
+      });
+    }
+    return () => {
+      clearTimeout(suspendTimer);
+      suspendTimer = undefined;
+    };
   });
 
   onDestroy(() => {
     destroyed = true;
     seq++;
-    if (sessionId) void closeBrowser(sessionId).catch(() => {});
-  });
-
-  // Pesan dari script bantu: hanya title yang dipakai (url diabaikan; milik tiket 02).
-  $effect(() => {
-    if (!proxyUrl || !sessionId) return;
-    let origin = '';
-    try { origin = new URL(proxyUrl).origin; } catch { return; }
-    const sid = sessionId;
-    const onMsg = (ev: MessageEvent) => {
-      if (ev.origin !== origin) return;
-      const d = ev.data as { src?: unknown; sessionId?: unknown; type?: unknown; title?: unknown } | null;
-      if (!d || typeof d !== 'object' || d.src !== 'shikigami-browser' || d.sessionId !== sid) return;
-      if (d.type === 'nav' && typeof d.title === 'string' && d.title.trim()) {
-        const t = d.title.trim().slice(0, 120);
-        if (t !== pane.title) layout.renameTab(paneId, pane.id, t);
-      }
-    };
-    window.addEventListener('message', onMsg);
-    return () => window.removeEventListener('message', onMsg);
+    clearLoadTimer();
+    clearTimeout(suspendTimer);
+    flushPersist();
+    unsubNav?.();
+    // Tunda satu tick: pindah pane/drag bisa memasang ulang tab; lepas sesi hanya bila tab hilang dari layout.
+    setTimeout(() => {
+      if (findTab(get(layout), (t) => t.id === tabId)) return;
+      void releaseSession(tabId);
+      dropHistory(tabId);
+    }, 0);
   });
 </script>
 
 {#snippet frame()}
-  {#if proxyUrl}
-    <iframe class="frame" title="Browser" src={proxyUrl}
-      sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-modals"
-      referrerpolicy="no-referrer"></iframe>
+  {#if src}
+    {#key reloadKey}
+      <iframe bind:this={iframeEl} class="frame" title="Browser" {src}
+        sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-modals"
+        referrerpolicy="no-referrer" onload={onFrameLoad}></iframe>
+    {/key}
   {:else if loading}<div class="hint">Memuat...</div>
-  {:else if !error}<div class="hint">Masukkan URL lalu tekan Enter.</div>{/if}
+  {:else if !currentUrl}<div class="hint">Masukkan URL pada address bar lalu tekan Enter.</div>{/if}
 {/snippet}
 
-<div class="browser-tab" hidden={!visible}>
-  <div class="toolbar">
-    <input class="address" type="text" bind:value={input} placeholder="http://localhost:5173"
-      spellcheck="false" autocomplete="off"
-      onkeydown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void load(input); } }} />
-    <button class="go" onclick={() => void load(input)} disabled={loading}>Go</button>
-    {@render toolbarExtra?.()}
-  </div>
-  {#if error}<div class="error" role="alert">{error}</div>{/if}
+<div class="browser-tab" hidden={!visible} bind:this={rootEl}>
+  <NavBar {tabId} url={currentUrl} {loading} {error}
+    canBack={canBack($hist)} canForward={canForward($hist)} {locked}
+    {onBack} {onForward} {onReload} {onStop} {onNavigate}
+    {onOpenExternal} {onToggleLock} {onRetry} extra={toolbarExtra} />
   <div class="viewport">
     {#if viewportWrapper}{@render viewportWrapper(frame)}{:else}{@render frame()}{/if}
   </div>
@@ -117,13 +244,6 @@
 <style>
   .browser-tab { display: flex; flex-direction: column; height: 100%; min-height: 0; color: var(--fg, #ddd); }
   .browser-tab[hidden] { display: none; }
-  .toolbar { flex: none; display: flex; gap: 6px; align-items: center; padding: 6px 8px; border-bottom: 1px solid var(--border, #333); background: var(--bg-elev, #222); }
-  .address { flex: 1; min-width: 0; padding: 4px 8px; font-size: 13px; background: var(--bg, #181818); color: var(--fg, #ddd); border: 1px solid var(--border, #333); border-radius: 6px; font-family: ui-monospace, Menlo, monospace; }
-  .address:focus-visible, .go:focus-visible { outline: 2px solid var(--accent, #6aa8e8); outline-offset: -2px; }
-  .go { padding: 4px 12px; font-size: 13px; background: var(--bg-elev, #222); color: var(--fg, #ddd); border: 1px solid var(--border, #333); border-radius: 6px; cursor: pointer; }
-  .go:hover:not(:disabled) { background: var(--bg-hover, #2c2c2c); }
-  .go:disabled { opacity: 0.6; cursor: default; }
-  .error { flex: none; margin: 6px 8px 0; padding: 6px 10px; font-size: 12.5px; color: var(--danger, #e49a9a); border: 1px solid var(--border, #333); border-radius: 6px; overflow-wrap: anywhere; }
   .viewport { flex: 1; min-height: 0; position: relative; }
   .frame { width: 100%; height: 100%; border: 0; background: #fff; display: block; }
   .hint { padding: 12px; color: var(--fg-muted, #888); font-size: 14px; }

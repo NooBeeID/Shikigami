@@ -19,6 +19,7 @@ export interface LayoutStore extends Readable<LayoutDoc> {
   activateTab(paneId: string, tabId: string): void;
   closeTab(paneId: string, tabId: string): void;
   renameTab(paneId: string, tabId: string, title: string): void;
+  updateTab(paneId: string, tabId: string, patch: M.TabPatch): void;
   // Pembungkus: ganti judul tab aktif pane.
   renamePane(paneId: string, title: string): void;
   hydrate(doc: unknown): void;
@@ -71,6 +72,7 @@ export function createLayoutStore(initial?: LayoutDoc): LayoutStore {
     activateTab: (paneId, tabId) => update((d) => M.setFocus(M.activateTab(d, paneId, tabId), paneId)),
     closeTab: (paneId, tabId) => update((d) => M.closeTab(d, paneId, tabId)),
     renameTab: (paneId, tabId, title) => update((d) => M.renameTab(d, paneId, tabId, title)),
+    updateTab: (paneId, tabId, patch) => update((d) => M.updateTab(d, paneId, tabId, patch)),
     renamePane: (id, title) =>
       update((d) => {
         const p = M.findLeaf(d, id);

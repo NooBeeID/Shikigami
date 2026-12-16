@@ -1,11 +1,15 @@
 import { registerPaneKind } from '../layout/registry';
 import { registerPaletteAction } from '../palette/registry';
-import { layout } from '../../lib/stores/layout';
 import type { Tab } from '../layout/model';
 import BrowserTab from './BrowserTab.svelte';
-import { hostOf, normalizeUrl } from './client';
+import { hostOf } from './client';
+import { openBrowserTab } from './tabs';
 
 // Modul dimuat otomatis lewat import.meta.glob('./modules/*/index.ts'); tidak ada edit di main.ts.
+
+export { openBrowserTab, findBrowserTab, normalizeUrl } from './tabs';
+export { historyFor } from './history';
+export type { TabHistory, HistoryEntry } from './history';
 
 registerPaneKind({
   kind: 'browser',
@@ -21,8 +25,6 @@ registerPaletteAction({
   run: () => {
     const raw = window.prompt('Buka URL di browser internal:', 'http://localhost:');
     if (raw === null) return;
-    const url = normalizeUrl(raw);
-    if (!url || url === 'http://localhost:') return;
-    layout.openPane({ kind: 'browser', url, title: hostOf(url) || 'Browser' });
+    openBrowserTab(raw);
   },
 });

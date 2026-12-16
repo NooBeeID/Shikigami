@@ -19,6 +19,16 @@ function hydrateTab(raw: unknown, usedTabIds: Set<string>): Tab | null {
   for (const k of STR_KEYS) {
     if (isStr(raw[k])) tab[k] = raw[k] as string;
   }
+  if (tab.kind === 'browser') {
+    delete tab.sessionId;
+    if (isObj(raw.browserConfig)) {
+      try {
+        tab.browserConfig = JSON.parse(JSON.stringify(raw.browserConfig));
+      } catch {
+        /* dibuang */
+      }
+    }
+  }
   if (typeof raw.readOnly === 'boolean') tab.readOnly = raw.readOnly;
   if (typeof raw.threadAgent === 'boolean') tab.threadAgent = raw.threadAgent;
   if (typeof raw.number === 'number' && Number.isFinite(raw.number)) tab.number = raw.number;
