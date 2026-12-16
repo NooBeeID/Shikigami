@@ -91,7 +91,7 @@ func (h *handler) serveHTTP(w http.ResponseWriter, r *http.Request, c rewriteCtx
 	out.Header.Set("Accept-Encoding", "identity")
 	h.s.applyProfileHeaders(out, c.sessionID)
 	if out.Header.Get("Origin") != "" {
-		out.Header.Set("Origin", c.targetOrigin())
+		out.Header.Set("Origin", c.requestOrigin(r.Header.Get("Referer")))
 	}
 	if ref := out.Header.Get("Referer"); ref != "" {
 		out.Header.Set("Referer", c.rewriteRequestReferer(ref))

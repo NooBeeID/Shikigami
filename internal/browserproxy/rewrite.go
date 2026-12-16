@@ -117,6 +117,20 @@ func rewriteSetCookie(v string, c rewriteCtx) string {
 	return strings.Join(out, "; ")
 }
 
+// requestOrigin mengembalikan Origin yang dikirim ke upstream: origin halaman pemanggil
+// (dari Referer berbentuk /p/<id>/<hostSegment>/...) bila ada, selain itu origin target.
+// Dengan begitu request lintas-host (frontend -> API) membawa Origin frontend seperti browser asli.
+func (c rewriteCtx) requestOrigin(referer string) string {
+	prefix := "http://" + c.addr + PathPrefix + c.sessionID + "/"
+	if strings.HasPrefix(referer, prefix) {
+		seg, _, _ := strings.Cut(strings.TrimPrefix(referer, prefix), "/")
+		if scheme, host, ok := parseHostSegment(seg); ok {
+			return scheme + "://" + host
+		}
+	}
+	return c.targetOrigin()
+}
+
 func (c rewriteCtx) rewriteRequestReferer(ref string) string {
 	if ref == "" {
 		return ref

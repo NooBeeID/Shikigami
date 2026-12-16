@@ -407,7 +407,7 @@
 </script>
 
 <div class="term-wrap" bind:this={wrapEl}>
-  <div class="term-host" bind:this={host}></div>
+  <div class="term-slot"><div class="term-host" bind:this={host}></div></div>
   <button type="button" class="bar-toggle" class:on={barOpen} aria-pressed={barOpen}
           title={`Prompt bar (${hint('⌘L', 'Ctrl+Shift+L')})`} aria-label="Prompt bar" onclick={() => setBar(!barOpen)}>⌨</button>
   {#if barOpen}
@@ -434,11 +434,14 @@
     color: #d4d4d4; background: rgba(40, 40, 46, 0.6); border: 1px solid rgba(120, 120, 130, 0.5); border-radius: 4px; cursor: pointer; opacity: 0.45; }
   .bar-toggle:hover, .bar-toggle.on, .bar-toggle:focus-visible { opacity: 1; }
   .bar-toggle.on { background: var(--accent, #5b94ff); border-color: var(--accent, #5b94ff); color: #fff; }
+  /* Host diisi lewat inset (bukan width/height persen dikali --ui-zoom): cara itu bergantung pada
+     semantik CSS zoom WebView2 dan menyisakan ruang kosong (host cuma seluas pane x zoom) saat zoom != 100%.
+     Inset 0 selalu memenuhi slot; zoom 1/--ui-zoom meniadakan zoom <html> agar koordinat xterm konsisten. */
+  .term-slot { position: relative; min-width: 0; min-height: 0; overflow: hidden; }
   .term-host {
-    width: calc(100% * var(--ui-zoom, 1));
-    height: calc(100% * var(--ui-zoom, 1));
+    position: absolute;
+    inset: 0;
     zoom: calc(1 / var(--ui-zoom, 1));
-    min-height: 0;
   }
   .term-host :global(.xterm) { padding: 8px 10px; height: 100%; }
   .term-menu {

@@ -17,6 +17,13 @@
 
   function isRootAbs(u) { return u.charAt(0) === '/' && u.charAt(1) !== '/'; }
 
+  // Prefiks proxy untuk host lain (mis. API di subdomain berbeda dari frontend).
+  // Proxy sendiri yang memutuskan lewat allowlist; host yang tidak diizinkan menghasilkan halaman error.
+  function prefixFor(p) {
+    var https = p.protocol === 'https:' || p.protocol === 'wss:';
+    return SIDPFX + (https ? 'https~' : '') + p.host;
+  }
+
   function rw(u) {
     try {
       if (u instanceof URL) u = u.href;
@@ -24,6 +31,7 @@
       if (isRootAbs(u)) {
         return u.indexOf(SIDPFX) === 0 ? u : PREFIX + u;
       }
+      if (u.indexOf('//') === 0) u = tScheme + ':' + u;
       if (/^https?:\/\//i.test(u)) {
         var p = new URL(u);
         if (p.origin === location.origin) {
@@ -33,6 +41,7 @@
         if (p.origin === tOrigin) {
           return location.origin + PREFIX + p.pathname + p.search + p.hash;
         }
+        return location.origin + prefixFor(p) + p.pathname + p.search + p.hash;
       }
     } catch (e) {}
     return u;
@@ -42,9 +51,12 @@
     try {
       var p = new URL(String(u), location.href);
       if (p.protocol !== 'ws:' && p.protocol !== 'wss:') return u;
-      var own = p.host === location.host && p.pathname.indexOf(SIDPFX) !== 0;
-      var tgt = p.host === tHost;
-      if (own || tgt) return 'ws://' + location.host + PREFIX + p.pathname + p.search;
+      if (p.host === location.host) {
+        if (p.pathname.indexOf(SIDPFX) === 0) return u;
+        return 'ws://' + location.host + PREFIX + p.pathname + p.search;
+      }
+      if (p.host === tHost) return 'ws://' + location.host + PREFIX + p.pathname + p.search;
+      return 'ws://' + location.host + prefixFor(p) + p.pathname + p.search;
     } catch (e) {}
     return u;
   }
