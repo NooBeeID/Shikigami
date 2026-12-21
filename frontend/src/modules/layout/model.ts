@@ -10,6 +10,8 @@ export interface Tab {
   id: string; // prefix 't_'
   kind: PaneKind;
   sessionId?: string;
+  providerSessionId?: string; // ID sesi provider (claude) untuk resume setelah app dibuka ulang
+  presetId?: string; // launch preset sesi, dipakai saat resume
   projectId?: string;
   provider?: string;
   filePath?: string;
@@ -272,7 +274,7 @@ export function activateTab(doc: LayoutDoc, paneId: string, tabId: string): Layo
   return mapLeaf(doc, paneId, (l) => ({ ...l, activeTabId: tabId }));
 }
 
-export type TabPatch = Partial<Pick<Tab, 'url' | 'title' | 'browserConfig'>>;
+export type TabPatch = Partial<Pick<Tab, 'url' | 'title' | 'browserConfig' | 'providerSessionId' | 'presetId'>>;
 
 export function updateTab(doc: LayoutDoc, paneId: string, tabId: string, patch: TabPatch): LayoutDoc {
   const tab = findLeaf(doc, paneId)?.tabs.find((x) => x.id === tabId);
@@ -281,6 +283,8 @@ export function updateTab(doc: LayoutDoc, paneId: string, tabId: string, patch: 
   let changed = false;
   if (typeof patch.url === 'string' && patch.url !== tab.url) { next.url = patch.url; changed = true; }
   if (typeof patch.title === 'string' && patch.title !== tab.title) { next.title = patch.title; changed = true; }
+  if (typeof patch.providerSessionId === 'string' && patch.providerSessionId !== tab.providerSessionId) { next.providerSessionId = patch.providerSessionId; changed = true; }
+  if (typeof patch.presetId === 'string' && patch.presetId !== tab.presetId) { next.presetId = patch.presetId; changed = true; }
   if (patch.browserConfig && typeof patch.browserConfig === 'object' && JSON.stringify(patch.browserConfig) !== JSON.stringify(tab.browserConfig)) {
     next.browserConfig = patch.browserConfig;
     changed = true;

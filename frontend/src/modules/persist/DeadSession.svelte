@@ -16,10 +16,11 @@
   );
   const providerLabel = $derived(tab.provider ?? 'tidak diketahui');
   const missingProject = $derived(!tab.projectId || !project);
+  const canResume = $derived(tab.provider === 'claude' && !!tab.providerSessionId);
   const canRestart = $derived(!busy && !missingProject && !!tab.provider && !!$activeWorkspaceId);
 
   // Ganti sessionId tab target di dalam pane target; found.v true bila tab ditemukan.
-  function replaceSessionId(node: Node | null, paneId: string, tabId: string, newId: string, found: { v: boolean }): Node | null {
+  function replaceSessionId(node: Node | null, paneId: string, tabId: string, newId: string, providerSessionId: string | undefined, found: { v: boolean }): Node | null {
     if (!node) return null;
     if (node.type === 'pane') {
       if (node.id !== paneId) return node;
@@ -28,18 +29,18 @@
         tabs: node.tabs.map((t) => {
           if (t.id !== tabId) return t;
           found.v = true;
-          return { ...t, sessionId: newId };
+          return { ...t, sessionId: newId, ...(providerSessionId ? { providerSessionId } : {}) };
         }),
       };
     }
     return {
       ...node,
-      a: replaceSessionId(node.a, paneId, tabId, newId, found)!,
-      b: replaceSessionId(node.b, paneId, tabId, newId, found)!,
+      a: replaceSessionId(node.a, paneId, tabId, newId, providerSessionId, found)!,
+      b: replaceSessionId(node.b, paneId, tabId, newId, providerSessionId, found)!,
     };
   }
 
-  async function restart() {
+  async function restart(fresh = false) {
     if (!canRestart) return;
     const wsId = $activeWorkspaceId;
     const p = project;
@@ -53,11 +54,13 @@
         projectId: p.id,
         cwd: p.path,
         providerId,
+        ...(tab.presetId ? { presetId: tab.presetId } : {}),
+        ...(canResume && !fresh ? { providerSessionId: tab.providerSessionId, resume: true } : {}),
       });
       sessions.update((l) => (l.some((x) => x.id === s.id) ? l : [...l, s]));
       const doc = layout.serialize();
       const found = { v: false };
-      doc.root = replaceSessionId(doc.root, paneId, tab.id, s.id, found);
+      doc.root = replaceSessionId(doc.root, paneId, tab.id, s.id, s.providerSessionId, found);
       if (found.v) layout.hydrate(doc);
       onRestarted?.(s.id);
     } catch (e) {
@@ -82,9 +85,12 @@
       {#if error}
         <div class="err">{error}</div>
       {/if}
-      <button type="button" disabled={!canRestart} onclick={restart}>
-        {busy ? 'Memulai...' : error ? 'Coba lagi' : 'Mulai ulang'}
+      <button type="button" disabled={!canRestart} onclick={() => restart(false)}>
+        {busy ? 'Memulai...' : error ? 'Coba lagi' : canResume ? 'Lanjutkan sesi' : 'Mulai ulang'}
       </button>
+      {#if canResume}
+        <button type="button" class="secondary" disabled={!canRestart} onclick={() => restart(true)}>Sesi baru</button>
+      {/if}
     </div>
   </div>
 {/if}
@@ -122,5 +128,6 @@
     cursor: pointer;
   }
   button:hover:not(:disabled) { background: var(--bg-hover, #333); color: var(--fg, #ddd); }
+  button.secondary { background: transparent; color: var(--fg, #ddd); border-color: var(--border, #444); }
   button:disabled { opacity: 0.5; cursor: not-allowed; }
 </style>

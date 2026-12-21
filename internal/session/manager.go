@@ -131,6 +131,10 @@ func (m *Manager) Create(spec SessionSpec) (*Session, error) {
 		return nil, fmt.Errorf("%w: cwd %q tidak ada atau bukan direktori", ErrInvalid, spec.Cwd)
 	}
 
+	if spec.ProviderID == "claude" && spec.ProviderSessionID == "" {
+		spec.ProviderSessionID = newUUID()
+		spec.Resume = false
+	}
 	cmd, args, env := l.Command(spec)
 	p := pty.New()
 	size := pty.Size{Cols: spec.Cols, Rows: spec.Rows}
@@ -140,14 +144,15 @@ func (m *Manager) Create(spec SessionSpec) (*Session, error) {
 
 	e := &entry{
 		sess: Session{
-			ID:          newID(),
-			WorkspaceID: spec.WorkspaceID,
-			ProjectID:   spec.ProjectID,
-			Cwd:         spec.Cwd,
-			ProviderID:  spec.ProviderID,
-			PresetID:    spec.Preset,
-			Status:      StatusRunning,
-			CreatedAt:   time.Now(),
+			ID:                newID(),
+			WorkspaceID:       spec.WorkspaceID,
+			ProjectID:         spec.ProjectID,
+			Cwd:               spec.Cwd,
+			ProviderID:        spec.ProviderID,
+			PresetID:          spec.Preset,
+			ProviderSessionID: spec.ProviderSessionID,
+			Status:            StatusRunning,
+			CreatedAt:         time.Now(),
 		},
 		size: size,
 		p:    p,

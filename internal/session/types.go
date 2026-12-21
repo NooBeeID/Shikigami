@@ -3,6 +3,7 @@ package session
 import (
 	"crypto/rand"
 	"errors"
+	"fmt"
 	"sync"
 	"time"
 )
@@ -17,15 +18,17 @@ const (
 
 // Session adalah deskripsi sebuah sesi PTY.
 type Session struct {
-	ID          string    `json:"id"`          // ULID
-	WorkspaceID string    `json:"workspaceId"` // string opak, boleh kosong
-	ProjectID   string    `json:"projectId"`   // string opak, boleh kosong
-	Cwd         string    `json:"cwd"`
-	ProviderID  string    `json:"providerId"`         // default "shell"
-	PresetID    string    `json:"presetId,omitempty"` // launch preset yang dipakai, bila ada
-	Status      Status    `json:"status"`
-	CreatedAt   time.Time `json:"createdAt"`          // RFC3339 di JSON
-	ExitCode    *int      `json:"exitCode,omitempty"` // terisi saat exited
+	ID          string `json:"id"`          // ULID
+	WorkspaceID string `json:"workspaceId"` // string opak, boleh kosong
+	ProjectID   string `json:"projectId"`   // string opak, boleh kosong
+	Cwd         string `json:"cwd"`
+	ProviderID  string `json:"providerId"`         // default "shell"
+	PresetID    string `json:"presetId,omitempty"` // launch preset yang dipakai, bila ada
+	// ProviderSessionID adalah ID sesi di sisi provider (UUID, hanya claude); dipakai untuk resume.
+	ProviderSessionID string    `json:"providerSessionId,omitempty"`
+	Status            Status    `json:"status"`
+	CreatedAt         time.Time `json:"createdAt"`          // RFC3339 di JSON
+	ExitCode          *int      `json:"exitCode,omitempty"` // terisi saat exited
 }
 
 // SessionSpec adalah parameter pembuatan sesi.
@@ -41,6 +44,10 @@ type SessionSpec struct {
 	// yang menolaknya, dan keluar awal itu terlihat sebagai sesi exited
 	// (output tetap di scrollback).
 	Model string
+	// ProviderSessionID: ID sesi provider (claude). Kosong = dibuat otomatis oleh Manager.
+	ProviderSessionID string
+	// Resume: lanjutkan percakapan ProviderSessionID (claude --resume) alih-alih membuat baru.
+	Resume bool
 }
 
 // AttachResult adalah hasil Attach: sesi, scrollback, dan offset kumulatif.
@@ -111,4 +118,15 @@ func newID() string {
 		out[i] = crockford[v]
 	}
 	return string(out)
+}
+
+// newUUID membuat UUID v4 (dipakai sebagai ID sesi claude).
+func newUUID() string {
+	var b [16]byte
+	if _, err := rand.Read(b[:]); err != nil {
+		panic("session: gagal membaca crypto/rand untuk UUID: " + err.Error())
+	}
+	b[6] = (b[6] & 0x0f) | 0x40
+	b[8] = (b[8] & 0x3f) | 0x80
+	return fmt.Sprintf("%x-%x-%x-%x-%x", b[0:4], b[4:6], b[6:8], b[8:10], b[10:])
 }
