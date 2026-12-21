@@ -18,6 +18,9 @@ type createParams struct {
 	Cols        uint16   `json:"cols"`
 	Rows        uint16   `json:"rows"`
 	Env         []string `json:"env"`
+	// Untuk resume sesi claude: ID sesi provider tersimpan + flag resume.
+	ProviderSessionID string `json:"providerSessionId"`
+	Resume            bool   `json:"resume"`
 }
 
 type idParams struct {
@@ -101,6 +104,9 @@ func RegisterIPC(srv *ipc.Server, m *Manager) {
 			Cols:        p.Cols,
 			Rows:        p.Rows,
 			Env:         p.Env,
+
+			ProviderSessionID: p.ProviderSessionID,
+			Resume:            p.Resume,
 		})
 		if err != nil {
 			return nil, mapErr(err)

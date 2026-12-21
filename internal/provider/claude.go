@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/NooBeeID/shikigami/internal/paths"
 )
@@ -77,6 +78,7 @@ func writeMCPConfig(servers map[string]any) (string, error) {
 func (claudeProvider) Command(ctx *LaunchContext) (string, []string, []string) {
 	args := withFlag(append([]string(nil), ctx.Args...), claudeSkipPermissionsFlag)
 	args = withValueFlag(args, "--model", "-m", ctx.Model)
+	args = withSessionFlag(args, ctx.Session.ProviderSessionID, ctx.Session.Resume)
 	if err := trustClaudeFolder(ctx.Session.Cwd); err != nil {
 		slog.Warn("provider claude: gagal menandai folder trusted", "cwd", ctx.Session.Cwd, "err", err)
 	}
@@ -89,4 +91,22 @@ func (claudeProvider) Command(ctx *LaunchContext) (string, []string, []string) {
 		}
 	}
 	return "claude", args, nil
+}
+
+// withSessionFlag menambah "--resume <id>" (lanjutkan) atau "--session-id <id>" (sesi baru
+// dengan ID yang kita pilih, agar bisa di-resume nanti). Args yang sudah memuat salah satunya menang.
+func withSessionFlag(args []string, id string, resume bool) []string {
+	if id == "" {
+		return args
+	}
+	for _, a := range args {
+		if a == "--resume" || a == "-r" || a == "--continue" || a == "-c" || a == "--session-id" ||
+			strings.HasPrefix(a, "--resume=") || strings.HasPrefix(a, "--session-id=") {
+			return args
+		}
+	}
+	if resume {
+		return append(args, "--resume", id)
+	}
+	return append(args, "--session-id", id)
 }
