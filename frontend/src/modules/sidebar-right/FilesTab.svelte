@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { activeWorkspace, activeProjectId, selectProject, addProject, type Project } from '../../lib/stores';
+  import { activeWorkspace, activeProjectId, selectProject, addProject, removeProject, type Project } from '../../lib/stores';
   import { openFilePane, openFolder, basename } from '../shell';
   import { TreeModel, type TreeRow } from '../files/tree/treeModel.svelte';
   import { errMessage } from '../workspace/errors';
@@ -167,6 +167,22 @@
     openFolder();
   }
 
+  // Hapus project dari workspace (hanya melepas dari daftar; folder di disk tidak disentuh).
+  let confirmRemoveId = $state<string | null>(null);
+
+  async function doRemove(id: string) {
+    busy = true;
+    error = '';
+    try {
+      await removeProject(id);
+    } catch (err) {
+      error = errMessage(err);
+    } finally {
+      busy = false;
+      confirmRemoveId = null;
+    }
+  }
+
   async function onAddPath(e: SubmitEvent) {
     e.preventDefault();
     if (!hasWorkspace) return;
@@ -275,6 +291,23 @@
               {/if}
             </svg>
             <span class="name">{row.name}</span>
+            {#if row.kind === 'project'}
+              {@const proj = projects.find((p) => p.path === row.path)}
+              {#if proj}
+                {#if confirmRemoveId === proj.id}
+                  <button class="danger" disabled={busy} onclick={(e) => { e.stopPropagation(); doRemove(proj.id); }}>Hapus?</button>
+                  <button class="cancel" disabled={busy} onclick={(e) => { e.stopPropagation(); confirmRemoveId = null; }}>Batal</button>
+                {:else}
+                  <button
+                    class="icon remove"
+                    aria-label="Hapus project {proj.name}"
+                    title="Hapus project dari workspace"
+                    disabled={busy}
+                    onclick={(e) => { e.stopPropagation(); confirmRemoveId = proj.id; }}>&times;</button
+                  >
+                {/if}
+              {/if}
+            {/if}
             {#if isDir && row.expanded}
               <button
                 class="icon refresh"
@@ -298,15 +331,31 @@
       {#if otherProjects.length > 0}
         <div class="project-list">
           {#each otherProjects as project (project.id)}
-            <button type="button" class="project-option" title={project.path} onclick={() => selectProject(project.id)}>
-              <span class="project-name">{project.name}</span>
-              <span class="project-path">{project.path}</span>
-            </button>
+            <div class="project-item">
+              <button type="button" class="project-option" title={project.path} onclick={() => selectProject(project.id)}>
+                <span class="project-name">{project.name}</span>
+                <span class="project-path">{project.path}</span>
+              </button>
+              {#if confirmRemoveId === project.id}
+                <button type="button" class="danger" disabled={busy} onclick={() => doRemove(project.id)}>Hapus?</button>
+                <button type="button" class="cancel" disabled={busy} onclick={() => (confirmRemoveId = null)}>Batal</button>
+              {:else}
+                <button
+                  type="button"
+                  class="icon"
+                  aria-label="Hapus project {project.name}"
+                  title="Hapus project dari workspace"
+                  disabled={busy}
+                  onclick={() => (confirmRemoveId = project.id)}>&times;</button
+                >
+              {/if}
+            </div>
           {/each}
         </div>
       {:else}
         <div class="switcher-empty">Tidak ada project lain</div>
       {/if}
+      {#if error}<div class="err-inline">{error}</div>{/if}
       <button class="primary" onclick={onOpenFolder}>Open Folder…</button>
     </div>
   {/if}
@@ -346,6 +395,13 @@
   .active-label { color: var(--fg-muted, inherit); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .switcher-title { color: var(--fg-muted, inherit); font-size: 12px; font-weight: 600; }
   .project-list { max-height: 130px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
+  .project-item { display: flex; align-items: center; gap: 4px; min-width: 0; }
+  .project-item .project-option { flex: 1; min-width: 0; width: auto; }
+  .danger { flex: none; font-size: 12px; color: var(--danger, #d33); border: 1px solid var(--danger, #d33); background: transparent; border-radius: 4px; padding: 1px 6px; cursor: pointer; }
+  .cancel { flex: none; font-size: 12px; cursor: pointer; }
+  .remove { display: none; }
+  .row:hover .remove,
+  .row.focused .remove { display: inline; }
   .project-option { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; min-width: 0; width: 100%; padding: 5px 7px; border: 0; border-radius: 4px; background: transparent; color: inherit; text-align: left; cursor: pointer; }
   .project-option:hover { background: var(--bg-hover, color-mix(in srgb, currentColor 10%, transparent)); }
   .project-name, .project-path { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
