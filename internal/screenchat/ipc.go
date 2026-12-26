@@ -44,6 +44,30 @@ func RegisterIPC(srv *ipc.Server, s *Service) {
 		}
 		return map[string]string{"conversationId": id}, nil
 	})
+	srv.Register("screenchat.mark", func(_ context.Context, params json.RawMessage) (any, error) {
+		var p MarkParams
+		if err := decode(params, &p); err != nil {
+			return nil, err
+		}
+		id, err := s.Mark(p)
+		if err != nil {
+			return nil, err
+		}
+		return map[string]string{"conversationId": id}, nil
+	})
+	srv.Register("screenchat.summarize", func(_ context.Context, params json.RawMessage) (any, error) {
+		var p struct {
+			RequestID      string `json:"requestId"`
+			ConversationID string `json:"conversationId"`
+		}
+		if err := decode(params, &p); err != nil {
+			return nil, err
+		}
+		if err := s.Summarize(p.RequestID, p.ConversationID); err != nil {
+			return nil, err
+		}
+		return struct{}{}, nil
+	})
 	srv.Register("screenchat.cancel", func(_ context.Context, params json.RawMessage) (any, error) {
 		var p struct {
 			RequestID string `json:"requestId"`

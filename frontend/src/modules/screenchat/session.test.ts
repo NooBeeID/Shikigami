@@ -4,7 +4,7 @@ import { get } from 'svelte/store';
 const call = vi.fn();
 vi.mock('../../lib/ipc', () => ({ call: (...a: unknown[]) => call(...a), onEvent: () => () => {} }));
 
-import { applyAnswer, cancel, chat, discardFrame, newConversation, replyToMessage, resetChat, send, setText, viewFrame } from './session';
+import { applyAnswer, cancel, chat, discardFrame, mark, newConversation, replyToMessage, summarize, resetChat, send, setText, viewFrame } from './session';
 
 const flush = () => new Promise((r) => setTimeout(r));
 const sent = () => call.mock.calls.filter((c) => c[0] === 'screenchat.send');
@@ -21,6 +21,95 @@ beforeEach(() => {
   call.mockResolvedValue({ conversationId: 'c1' });
 });
 
+describe('tandai momen', () => {
+  const marks = () => call.mock.calls.filter((c) => c[0] === 'screenchat.mark');
+
+  it('memotret layar saat ini tanpa mengetik dan tanpa bertanya', async () => {
+    mark(() => 'SLIDE');
+    await flush();
+    expect(marks()[0][1]).toEqual({ conversationId: '', note: '', image: 'SLIDE' });
+    expect(sent()).toHaveLength(0);
+    expect(get(chat).messages).toMatchObject([{ role: 'moment', text: '', frame: 'SLIDE' }]);
+    expect(get(chat).conversationId).toBe('c1');
+  });
+
+  it('memakai teks sebagai catatan dan frame yang sudah dibekukan', () => {
+    setText('cek cache', () => 'BEKU');
+    mark(() => 'BARU');
+    expect(marks()[0][1]).toMatchObject({ note: 'cek cache', image: 'BEKU' });
+    expect(get(chat).composer).toEqual({ text: '', frame: null });
+  });
+
+  it('tanpa layar dan tanpa catatan tidak melakukan apa pun', () => {
+    mark(() => null);
+    expect(call).not.toHaveBeenCalled();
+  });
+
+  it('tidak membuat dua folder saat percakapan belum punya id', async () => {
+    mark(() => 'A');
+    mark(() => 'B');
+    ask('tanya');
+    expect(call).toHaveBeenCalledTimes(1);
+    await flush();
+    mark(() => 'B');
+    expect(marks()[1][1]).toMatchObject({ conversationId: 'c1' });
+  });
+
+  it('menandai saat jawaban mengalir tidak merusak jawaban', async () => {
+    ask('satu');
+    await flush();
+    const id = pending();
+    mark(() => 'S2');
+    applyAnswer({ requestId: id, text: 'jawaban', done: true, error: '' });
+    expect(get(chat).messages.map((m) => [m.role, m.text])).toEqual([['user', 'satu'], ['ai', 'jawaban'], ['moment', '']]);
+  });
+
+  it('gagal menandai menampilkan error dan mengembalikan catatan', async () => {
+    call.mockRejectedValue(new Error('disk penuh'));
+    setText('penting', () => 'F');
+    mark(() => null);
+    await flush();
+    expect(get(chat).messages[0].error).toBe('disk penuh');
+    expect(get(chat).composer).toEqual({ text: 'penting', frame: 'F' });
+  });
+
+  it('momen bisa dibalas dengan frame-nya', async () => {
+    mark(() => 'SLIDE');
+    await flush();
+    replyToMessage(0);
+    setText('ini apa?', () => 'BARU');
+    send();
+    expect(sent()[0][1]).toMatchObject({ image: 'SLIDE', question: 'Membalas momen yang kutandai: "(tanpa catatan)"\n\nini apa?' });
+  });
+});
+
+describe('rangkum', () => {
+  it('meminta rangkuman dan menampilkannya tanpa baris gambar', async () => {
+    mark(() => 'S');
+    await flush();
+    summarize();
+    const id = pending();
+    expect(call).toHaveBeenCalledWith('screenchat.summarize', { requestId: id, conversationId: 'c1' });
+    applyAnswer({ requestId: id, text: '# Ringkasan\n\n![](frame-001.jpg)\n\nCache.', done: true, error: '' });
+    expect(get(chat).messages[1].text).toBe('# Ringkasan\n\nCache.');
+    expect(get(chat).pendingId).toBeNull();
+  });
+
+  it('gagal merangkum tidak mengisi kotak ketik', async () => {
+    mark(() => 'S');
+    await flush();
+    summarize();
+    applyAnswer({ requestId: pending(), text: '', done: true, error: 'gagal' });
+    expect(get(chat).composer.text).toBe('');
+    expect(get(chat).messages[1].error).toBe('gagal');
+  });
+
+  it('tidak jalan sebelum ada percakapan', () => {
+    summarize();
+    expect(call).not.toHaveBeenCalled();
+  });
+});
+
 describe('chat', () => {
   it('send memindahkan pertanyaan ke percakapan', async () => {
     ask('apa ini?');
@@ -29,7 +118,7 @@ describe('chat', () => {
     expect(s.viewing).toBe('F1');
     expect(s.messages).toEqual([
       { role: 'user', text: 'apa ini?', frame: 'F1' },
-      { role: 'ai', text: '' },
+      { role: 'ai', text: '', id: s.pendingId },
     ]);
     expect(sent()[0][1]).toEqual({ requestId: s.pendingId, conversationId: '', question: 'apa ini?', image: 'F1' });
     await flush();

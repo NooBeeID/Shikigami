@@ -1,7 +1,7 @@
 // Kotak ketik dan frame yang dibekukan bersamanya. Fungsi murni.
 
 export interface Quote {
-  role: 'user' | 'ai';
+  role: 'user' | 'ai' | 'moment';
   text: string;
 }
 

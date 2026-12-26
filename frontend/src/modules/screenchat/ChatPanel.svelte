@@ -3,9 +3,9 @@
   import MarkdownView from '../files/viewer/MarkdownView.svelte';
   import { call } from '../../lib/ipc';
   import { frameURL } from './frame';
-  import { cancel, chat, newConversation, replyToMessage, send, setText, stopReply, viewFrame } from './session';
+  import { cancel, chat, mark, newConversation, replyToMessage, send, setText, stopReply, summarize, viewFrame } from './session';
 
-  let { capture }: { capture: () => string | null } = $props();
+  let { capture, hasSource }: { capture: () => string | null; hasSource: boolean } = $props();
 
   let list: HTMLDivElement | undefined = $state();
   let folderError = $state('');
@@ -48,6 +48,13 @@
 </script>
 
 <div class="chat-panel">
+  {#if $chat.messages.length}
+    <div class="tools">
+      <button type="button" disabled={!$chat.conversationId || !!$chat.pendingId || $chat.marking} onclick={summarize}>Rangkum</button>
+      <button type="button" disabled={!$chat.conversationId} onclick={openFolder}>Buka folder</button>
+      <button type="button" disabled={!!$chat.pendingId || $chat.marking} onclick={newConversation}>Percakapan baru</button>
+    </div>
+  {/if}
   <div class="list" bind:this={list} onscroll={onScroll}>
     {#if !$chat.messages.length}
       <p class="empty">Tanyakan apa saja tentang yang tampil di layar.</p>
@@ -59,16 +66,18 @@
             <img src={frameURL(m.frame)} alt="Frame pertanyaan ini" />
           </button>
         {/if}
+        {#if m.role === 'moment'}<div class="label">Momen ditandai</div>{/if}
+        {#if m.summary}<div class="label">Rangkuman training</div>{/if}
         {#if m.reply}<div class="quote">{m.reply.text}</div>{/if}
-        {#if m.role === 'user'}
+        {#if m.role !== 'ai'}
           <div class="text">{m.text}</div>
         {:else if m.text}
           <MarkdownView source={m.text} compact />
-        {:else if !m.error && $chat.pendingId && i === $chat.messages.length - 1}
+        {:else if !m.error && m.id === $chat.pendingId}
           <div class="wait">Menjawab…</div>
         {/if}
         {#if m.error}<div class="error">{m.error}</div>{/if}
-        {#if m.text && !($chat.pendingId && i === $chat.messages.length - 1)}
+        {#if (m.text || m.role === 'moment') && !($chat.pendingId && m.id === $chat.pendingId)}
           <button type="button" class="reply" onclick={() => reply(i)}>Balas</button>
         {/if}
       </div>
@@ -96,10 +105,11 @@
       {:else}
         <button type="button" disabled={!$chat.composer.text.trim()} onclick={submit}>Kirim</button>
       {/if}
-      {#if $chat.conversationId}<button type="button" onclick={openFolder}>Buka folder</button>{/if}
-      {#if $chat.messages.length}
-        <button type="button" disabled={!!$chat.pendingId} onclick={newConversation}>Percakapan baru</button>
-      {/if}
+      <button
+        type="button"
+        title="Simpan frame dan teks di kotak ketik tanpa bertanya"
+        disabled={$chat.marking || (!hasSource && !$chat.composer.text.trim())}
+        onclick={() => mark(capture)}>Tandai</button>
     </div>
   </div>
 </div>
@@ -116,6 +126,9 @@
   .thumb img { max-width: 160px; max-height: 90px; border-radius: 4px; display: block; }
   .error { color: var(--danger, #e5534b); }
   .pad { padding: 0 8px; }
+  .tools { display: flex; flex-wrap: wrap; gap: 8px; padding: 6px 8px; border-bottom: 1px solid var(--border, #444); }
+  .label { font-size: 12px; color: var(--fg-muted, #888); }
+  .msg.moment { align-self: flex-end; max-width: 85%; border: 1px solid var(--border, #444); border-radius: 8px; padding: 6px 10px; }
   .quote { min-width: 0; font-size: 12px; color: var(--fg-muted, #888); border-left: 2px solid var(--accent, #4a8fe7); padding-left: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .reply { background: none; border: 0; padding: 2px 0; font-size: 12px; color: var(--fg-muted, #888); cursor: pointer; }
   .reply:hover, .reply:focus-visible { color: var(--accent, #4a8fe7); }

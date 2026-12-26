@@ -38,7 +38,7 @@
     </div>
     <Divider dir="h" bind:ratio={leftRatio} />
     <div class="rest">
-      <ChatPanel {capture} />
+      <ChatPanel {capture} hasSource={!!video} />
     </div>
   </div>
 {/if}

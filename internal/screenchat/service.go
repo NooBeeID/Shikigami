@@ -128,13 +128,9 @@ func (s *Service) Cancel(requestID string) {
 	}
 }
 
-func (s *Service) answer(ctx context.Context, p SendParams, dir, frame string, line []byte) {
-	sessionPath := filepath.Join(dir, sessionFile)
-	resume := ""
-	if b, err := os.ReadFile(sessionPath); err == nil {
-		resume = strings.TrimSpace(string(b))
-	}
-
+// stream menjalankan claude sambil menerbitkan jawaban bertahap, lalu mengembalikan
+// jawaban akhir (belum diterbitkan) dan ID sesi claude bila berhasil.
+func (s *Service) stream(ctx context.Context, requestID, dir string, args []string, line []byte) (Answer, string) {
 	var mu sync.Mutex
 	var text strings.Builder
 	var result streamEvent
@@ -155,13 +151,13 @@ func (s *Service) answer(ctx context.Context, p SendParams, dir, frame string, l
 				dirty = false
 				mu.Unlock()
 				if send {
-					s.publish(Answer{RequestID: p.RequestID, Text: cur})
+					s.publish(Answer{RequestID: requestID, Text: cur})
 				}
 			}
 		}
 	}()
 
-	runErr := s.run(ctx, dir, claudeArgs(model, resume), line, func(b []byte) {
+	runErr := s.run(ctx, dir, args, line, func(b []byte) {
 		ev, ok := parseLine(b)
 		if !ok {
 			return
@@ -179,7 +175,8 @@ func (s *Service) answer(ctx context.Context, p SendParams, dir, frame string, l
 	close(stop)
 	<-stopped
 
-	final := Answer{RequestID: p.RequestID, Text: text.String(), Done: true}
+	final := Answer{RequestID: requestID, Text: text.String(), Done: true}
+	sessionID := ""
 	switch {
 	case errors.Is(ctx.Err(), context.Canceled):
 		final.Error = "dibatalkan"
@@ -188,16 +185,35 @@ func (s *Service) answer(ctx context.Context, p SendParams, dir, frame string, l
 	case result.Err != "":
 		final.Error = result.Err
 	case result.Done:
-		final.Text = result.Final
-		if result.SessionID != "" {
-			if err := os.WriteFile(sessionPath, []byte(result.SessionID), 0o600); err != nil {
-				slog.Warn("screenchat: gagal menyimpan id sesi", "err", err)
-			}
-		}
+		final.Text, sessionID = result.Final, result.SessionID
 	case runErr != nil:
 		final.Error = runErr.Error()
 	default:
 		final.Error = "claude berhenti tanpa jawaban"
+	}
+	return final, sessionID
+}
+
+// finish membuka kunci lalu menerbitkan jawaban akhir.
+func (s *Service) finish(final Answer) {
+	s.mu.Lock()
+	s.cancel()
+	s.requestID, s.cancel = "", nil
+	s.mu.Unlock()
+	s.publish(final)
+}
+
+func (s *Service) answer(ctx context.Context, p SendParams, dir, frame string, line []byte) {
+	sessionPath := filepath.Join(dir, sessionFile)
+	resume := ""
+	if b, err := os.ReadFile(sessionPath); err == nil {
+		resume = strings.TrimSpace(string(b))
+	}
+	final, sessionID := s.stream(ctx, p.RequestID, dir, claudeArgs(model, resume), line)
+	if sessionID != "" {
+		if err := os.WriteFile(sessionPath, []byte(sessionID), 0o600); err != nil {
+			slog.Warn("screenchat: gagal menyimpan id sesi", "err", err)
+		}
 	}
 	// Sesi yang sudah dihapus claude tidak boleh membuat percakapan macet selamanya.
 	if resume != "" && strings.Contains(final.Error, "No conversation found") {
@@ -206,10 +222,5 @@ func (s *Service) answer(ctx context.Context, p SendParams, dir, frame string, l
 	if err := appendNote(dir, p.Question, frame, final.Text, final.Error); err != nil {
 		slog.Warn("screenchat: gagal menulis catatan", "err", err)
 	}
-
-	s.mu.Lock()
-	s.cancel()
-	s.requestID, s.cancel = "", nil
-	s.mu.Unlock()
-	s.publish(final)
+	s.finish(final)
 }

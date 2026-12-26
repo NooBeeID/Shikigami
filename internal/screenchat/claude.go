@@ -39,6 +39,11 @@ func userLine(question string, imageJPEGBase64 string) ([]byte, error) {
 		})
 	}
 	content = append(content, map[string]string{"type": "text", "text": question})
+	return contentLine(content)
+}
+
+// contentLine membungkus blok konten menjadi satu baris pesan pengguna.
+func contentLine(content []any) ([]byte, error) {
 	b, err := json.Marshal(map[string]any{
 		"type":    "user",
 		"message": map[string]any{"role": "user", "content": content},
