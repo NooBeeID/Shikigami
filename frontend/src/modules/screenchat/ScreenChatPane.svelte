@@ -4,13 +4,13 @@
   import VideoPanel from './VideoPanel.svelte';
   import FramePanel from './FramePanel.svelte';
   import Divider from './Divider.svelte';
+  import ChatPanel from './ChatPanel.svelte';
   import { captureFrame } from './frame';
-  import { discard, emptyComposer, recapture, type Composer } from './composer';
+  import { chat, discardFrame, recaptureFrame } from './session';
 
   let {}: { pane: Tab; paneId: string; visible: boolean } = $props();
 
   let video: HTMLVideoElement | null = $state(null);
-  let composer: Composer = $state(emptyComposer);
   let leftRatio = $state(0.55);
   let videoRatio = $state(0.5);
 
@@ -28,16 +28,18 @@
       <Divider dir="v" bind:ratio={videoRatio} />
       <div class="rest">
         <FramePanel
-          frame={composer.frame}
-          pending={true}
+          frame={$chat.viewing ?? $chat.composer.frame}
+          pending={!$chat.viewing}
           hasSource={!!video}
-          onRecapture={() => (composer = recapture(composer, capture))}
-          onDiscard={() => (composer = discard(composer))}
+          onRecapture={() => recaptureFrame(capture)}
+          onDiscard={discardFrame}
         />
       </div>
     </div>
     <Divider dir="h" bind:ratio={leftRatio} />
-    <div class="rest"></div>
+    <div class="rest">
+      <ChatPanel {capture} />
+    </div>
   </div>
 {/if}
 
