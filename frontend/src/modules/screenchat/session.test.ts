@@ -4,7 +4,7 @@ import { get } from 'svelte/store';
 const call = vi.fn();
 vi.mock('../../lib/ipc', () => ({ call: (...a: unknown[]) => call(...a), onEvent: () => () => {} }));
 
-import { applyAnswer, cancel, chat, discardFrame, newConversation, resetChat, send, setText, viewFrame } from './session';
+import { applyAnswer, cancel, chat, discardFrame, newConversation, replyToMessage, resetChat, send, setText, viewFrame } from './session';
 
 const flush = () => new Promise((r) => setTimeout(r));
 const sent = () => call.mock.calls.filter((c) => c[0] === 'screenchat.send');
@@ -116,6 +116,32 @@ describe('chat', () => {
     applyAnswer({ requestId: pending(), text: 'ok', done: true, error: '' });
     newConversation();
     expect(get(chat)).toMatchObject({ conversationId: '', messages: [], viewing: null });
+  });
+
+  it('balas mengirim kutipan dan frame pesan itu, bukan potret baru', async () => {
+    ask('apa ini?', 'SLIDE1');
+    await flush();
+    applyAnswer({ requestId: pending(), text: 'Itu cache.', done: true, error: '' });
+    replyToMessage(1); // balas jawaban AI
+    setText('contohnya?', () => 'SLIDE2');
+    send();
+    expect(sent()[1][1]).toMatchObject({
+      image: 'SLIDE1',
+      question: 'Membalas jawabanmu: "Itu cache."\n\ncontohnya?',
+    });
+    expect(get(chat).messages[2]).toEqual({ role: 'user', text: 'contohnya?', frame: 'SLIDE1', reply: { role: 'ai', text: 'Itu cache.' } });
+  });
+
+  it('kutipan panjang dipotong dan bertahan saat kirim gagal', async () => {
+    ask('x'.repeat(900));
+    await flush();
+    applyAnswer({ requestId: pending(), text: 'ok', done: true, error: '' });
+    replyToMessage(0);
+    setText('lanjut', () => null);
+    send();
+    expect((sent()[1][1] as { question: string }).question).toBe(`Membalas pertanyaanku: "${'x'.repeat(500)}…"\n\nlanjut`);
+    applyAnswer({ requestId: pending(), text: '', done: true, error: 'gagal' });
+    expect(get(chat).composer).toMatchObject({ text: 'lanjut', frame: 'F1', reply: { role: 'user' } });
   });
 
   it('state bertahan setelah pelanggan dilepas', () => {

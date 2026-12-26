@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { discard, emptyComposer, onText, recapture } from './composer';
+import { cancelReply, discard, emptyComposer, onText, recapture, replyTo } from './composer';
 
 describe('composer', () => {
   it('membekukan frame sekali saat mulai mengetik', () => {
@@ -36,5 +36,29 @@ describe('composer', () => {
   it('ambil ulang mengganti frame', () => {
     const c = recapture({ text: 'a', frame: 'F1' }, () => 'F2');
     expect(c).toEqual({ text: 'a', frame: 'F2' });
+  });
+});
+
+describe('balas', () => {
+  const quote = { role: 'ai' as const, text: 'Kunci unik.' };
+
+  it('memakai frame pesan yang dibalas tanpa memotret lagi', () => {
+    const capture = vi.fn(() => 'BARU');
+    let c = replyTo(emptyComposer, quote, 'LAMA');
+    c = onText(c, 'contohnya?', capture);
+    c = onText(c, '', capture);
+    c = onText(c, 'lalu?', capture);
+    expect(capture).not.toHaveBeenCalled();
+    expect(c).toEqual({ text: 'lalu?', frame: 'LAMA', reply: quote });
+  });
+
+  it('pesan tanpa frame dibalas tanpa frame', () => {
+    const c = onText(replyTo({ text: 'a', frame: 'F' }, quote, null), 'ab', () => 'BARU');
+    expect(c.frame).toBeNull();
+  });
+
+  it('batal balas kembali memotret layar saat ini', () => {
+    expect(cancelReply(replyTo({ text: 'a', frame: null }, quote, 'LAMA'), () => 'BARU')).toEqual({ text: 'a', frame: 'BARU' });
+    expect(cancelReply(replyTo(emptyComposer, quote, 'LAMA'), () => 'BARU')).toEqual({ text: '', frame: null });
   });
 });
