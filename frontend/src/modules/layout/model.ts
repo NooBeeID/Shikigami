@@ -1,6 +1,6 @@
 // Model pohon pane: tipe dan fungsi murni (tanpa IPC, tanpa mutasi masukan).
 
-export type PaneKind = 'terminal' | 'file' | 'thread' | 'lark-board' | 'lark-doc' | 'git-mr' | 'git-pipeline' | 'review' | 'docker-container' | 'browser'; // string terbuka lewat registerPaneKind
+export type PaneKind = 'terminal' | 'file' | 'thread' | 'lark-board' | 'lark-doc' | 'git-mr' | 'git-pipeline' | 'review' | 'docker-container' | 'browser' | 'screen-chat'; // string terbuka lewat registerPaneKind
 export interface BrowserConfig {
   viewport?: { preset: string; width: number; height: number; rotated: boolean; zoom: number | string };
   locked?: boolean;

@@ -1,5 +1,8 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { openScreenChat } from '../screenchat/open';
+  import { isWindows } from '../../lib/platform';
+  import { isWeb } from '../../lib/ipc';
 
   interface Props {
     anchor: HTMLElement;
@@ -89,6 +92,9 @@
     {/if}
     <button type="button" role="menuitem" onclick={() => run(onRename)}>Ganti nama tab</button>
     <button type="button" role="menuitem" onclick={() => run(onTidy)}>Susun grid</button>
+    {#if isWindows && !isWeb}
+      <button type="button" role="menuitem" onclick={() => run(openScreenChat)}>Chat Layar</button>
+    {/if}
     <div class="sep"></div>
     <button type="button" role="menuitem" title="Menutup semua tab; sesi terminal diakhiri" onclick={() => run(onClosePane)}>Tutup pane</button>
   {/if}
