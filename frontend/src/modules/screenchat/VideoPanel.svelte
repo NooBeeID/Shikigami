@@ -1,8 +1,9 @@
 <script lang="ts">
   import { onDestroy } from 'svelte';
+  import { keepPlaying } from './frame';
 
   // onVideo: elemen video saat ada sumber aktif, null saat tidak ada.
-  let { onVideo }: { onVideo: (el: HTMLVideoElement | null) => void } = $props();
+  let { onVideo, visible }: { onVideo: (el: HTMLVideoElement | null) => void; visible: boolean } = $props();
 
   let video: HTMLVideoElement | undefined = $state();
   let stream: MediaStream | null = $state(null);
@@ -40,6 +41,10 @@
     }
   }
 
+  $effect(() => {
+    if (visible && stream && video) keepPlaying(video);
+  });
+
   onDestroy(() => {
     destroyed = true;
     stop();
@@ -49,7 +54,7 @@
 <div class="video-panel">
   <div class="stage">
     <!-- svelte-ignore a11y_media_has_caption -->
-    <video bind:this={video} muted playsinline class:off={!stream}></video>
+    <video bind:this={video} muted playsinline class:off={!stream} onpause={(e) => keepPlaying(e.currentTarget)}></video>
     {#if !stream}
       <p>Pilih window atau layar yang mau ditanyakan.</p>
     {/if}

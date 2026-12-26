@@ -124,3 +124,11 @@ func TestParseGarbage(t *testing.T) {
 		t.Fatal("baris bukan JSON harus ditolak")
 	}
 }
+
+// Bentuk asli keluaran CLI 2.1.358 untuk --resume sesi yang tidak ada (dipangkas).
+func TestParseErrorsArray(t *testing.T) {
+	ev, ok := parseLine([]byte(`{"type":"result","subtype":"error_during_execution","is_error":true,"session_id":"x","errors":["No conversation found with session ID: x"]}`))
+	if !ok || !ev.Done || ev.Err != "No conversation found with session ID: x" {
+		t.Fatalf("%v %+v", ok, ev)
+	}
+}

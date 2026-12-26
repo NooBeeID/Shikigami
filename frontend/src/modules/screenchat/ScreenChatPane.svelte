@@ -8,7 +8,7 @@
   import { captureFrame } from './frame';
   import { chat, discardFrame, recaptureFrame } from './session';
 
-  let {}: { pane: Tab; paneId: string; visible: boolean } = $props();
+  let { visible }: { pane: Tab; paneId: string; visible: boolean } = $props();
 
   let video: HTMLVideoElement | null = $state(null);
   let leftRatio = $state(0.55);
@@ -23,7 +23,7 @@
   <div class="screen-chat">
     <div class="left" style="flex-basis:{leftRatio * 100}%">
       <div class="top" style="flex-basis:{videoRatio * 100}%">
-        <VideoPanel onVideo={(el) => (video = el)} />
+        <VideoPanel {visible} onVideo={(el) => (video = el)} />
       </div>
       <Divider dir="v" bind:ratio={videoRatio} />
       <div class="rest">

@@ -3,7 +3,7 @@
   import MarkdownView from '../files/viewer/MarkdownView.svelte';
   import { call } from '../../lib/ipc';
   import { frameURL } from './frame';
-  import { cancel, chat, send, setText, viewFrame } from './session';
+  import { cancel, chat, newConversation, send, setText, viewFrame } from './session';
 
   let { capture }: { capture: () => string | null } = $props();
 
@@ -80,6 +80,9 @@
         <button type="button" disabled={!$chat.composer.text.trim()} onclick={submit}>Kirim</button>
       {/if}
       {#if $chat.conversationId}<button type="button" onclick={openFolder}>Buka folder</button>{/if}
+      {#if $chat.messages.length}
+        <button type="button" disabled={!!$chat.pendingId} onclick={newConversation}>Percakapan baru</button>
+      {/if}
     </div>
   </div>
 </div>

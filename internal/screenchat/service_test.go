@@ -209,7 +209,8 @@ func TestForgetsMissingSession(t *testing.T) {
 		args = append(args, a)
 		calls++
 		if calls == 2 {
-			return errors.New("No conversation found with session ID: s1")
+			onLine([]byte(`{"type":"result","subtype":"error_during_execution","is_error":true,"errors":["No conversation found with session ID: s1"]}`))
+			return errors.New("exit status 1")
 		}
 		onLine([]byte(`{"type":"result","subtype":"success","result":"ok","session_id":"s1"}`))
 		return nil

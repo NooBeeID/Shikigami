@@ -12,7 +12,8 @@ type Capture = () => string | null;
 /** Frame dibekukan saat mulai mengetik; mengosongkan kotak membuangnya. */
 export function onText(c: Composer, text: string, capture: Capture): Composer {
   if (text === '') return { text, frame: null };
-  if (c.text === '') return { text, frame: capture() };
+  // Frame hasil "Ambil ulang" sebelum mengetik dipertahankan.
+  if (c.text === '') return { text, frame: c.frame ?? capture() };
   return { text, frame: c.frame };
 }
 

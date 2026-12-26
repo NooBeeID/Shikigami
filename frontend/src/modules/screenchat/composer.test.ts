@@ -28,6 +28,11 @@ describe('composer', () => {
     expect(capture).toHaveBeenCalledTimes(1);
   });
 
+  it('frame hasil Ambil ulang sebelum mengetik tidak tertimpa', () => {
+    const c = onText(recapture(emptyComposer, () => 'DIPILIH'), 'i', () => 'BARU');
+    expect(c).toEqual({ text: 'i', frame: 'DIPILIH' });
+  });
+
   it('ambil ulang mengganti frame', () => {
     const c = recapture({ text: 'a', frame: 'F1' }, () => 'F2');
     expect(c).toEqual({ text: 'a', frame: 'F2' });

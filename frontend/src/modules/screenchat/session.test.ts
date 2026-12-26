@@ -4,7 +4,7 @@ import { get } from 'svelte/store';
 const call = vi.fn();
 vi.mock('../../lib/ipc', () => ({ call: (...a: unknown[]) => call(...a), onEvent: () => () => {} }));
 
-import { applyAnswer, cancel, chat, discardFrame, resetChat, send, setText, viewFrame } from './session';
+import { applyAnswer, cancel, chat, discardFrame, newConversation, resetChat, send, setText, viewFrame } from './session';
 
 const flush = () => new Promise((r) => setTimeout(r));
 const sent = () => call.mock.calls.filter((c) => c[0] === 'screenchat.send');
@@ -106,6 +106,16 @@ describe('chat', () => {
     ask('dua');
     await flush();
     expect(get(chat).conversationId).toBe('');
+  });
+
+  it('percakapan baru mengosongkan riwayat, kecuali saat menunggu jawaban', async () => {
+    ask('satu');
+    await flush();
+    newConversation();
+    expect(get(chat).messages).toHaveLength(2);
+    applyAnswer({ requestId: pending(), text: 'ok', done: true, error: '' });
+    newConversation();
+    expect(get(chat)).toMatchObject({ conversationId: '', messages: [], viewing: null });
   });
 
   it('state bertahan setelah pelanggan dilepas', () => {

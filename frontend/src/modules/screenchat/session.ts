@@ -40,6 +40,11 @@ export const recaptureFrame = (capture: Capture) =>
 export const discardFrame = () => chat.update((s) => ({ ...s, composer: discard(s.composer) }));
 export const viewFrame = (frame: string) => chat.update((s) => ({ ...s, viewing: frame }));
 
+/** Buang riwayat; pertanyaan berikutnya memakai sesi dan folder catatan baru. */
+export function newConversation(): void {
+  if (!get(chat).pendingId) resetChat();
+}
+
 export function send(): void {
   const s = get(chat);
   const question = s.composer.text.trim();
